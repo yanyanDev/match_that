@@ -5,7 +5,9 @@
 // MaterialApp: the test checks that it survives leaving Setup.
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:match_that/cubits/game_cubit.dart';
 import 'package:match_that/cubits/trick_library_loader.dart';
 import 'package:match_that/main.dart';
 import 'package:match_that/screens/home_screen.dart';
@@ -96,5 +98,32 @@ void main() {
     // Results needs a fake clock; that path is game_wakelock_test 10.
     await tester.pumpWidget(const SizedBox());
     expect(wakelock.enabled, isFalse);
+  });
+
+  testWidgets('New game in the pause menu: back to Setup with the setup kept, '
+      'wakelock released (D17, D14, L3)', (tester) async {
+    final wakelock = FakeWakelock();
+    await pumpApp(tester, wakelock: wakelock);
+    await tapStart(tester);
+    await tester.tap(find.byTooltip('Add player'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('START GAME'));
+    await tester.tap(find.text('START GAME'));
+    // Not pumpAndSettle while the real game clock runs (see test 11).
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final game = tester.element(find.byType(GameScreen)).read<GameCubit>();
+
+    await pressBack(tester); // pauses (D11), which stops the clock
+    await tester.tap(find.text('NEW GAME')); // 0–0: no question
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GameScreen), findsNothing);
+    expect(find.byType(SetupScreen), findsOneWidget);
+    expect(find.text('3'), findsOneWidget); // still 3 players
+    expect(wakelock.enabled, isFalse);
+    expect(wakelock.disables, 1);
+    expect(game.isClosed, isTrue);
   });
 }

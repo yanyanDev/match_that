@@ -43,14 +43,15 @@ const _sections = [
         'has landed 10 tricks (Quick play) or 30 (Full game). The highest '
         'score wins.',
   ]),
-  _Section('PAUSE, UNDO, END GAME', [
+  _Section('PAUSE MENU', [
     "Tap pause (or your phone's Back button) to stop the clock. From the "
         'menu you can:',
     '• Resume after a 3-2-1.',
     "• Undo last call to fix a wrong tap. It goes one step back only, and "
         "it doesn't give time back.",
     '• End game: the current scores decide, and a tie still goes to sudden '
-        'death.',
+        'death. Needs at least one score.',
+    '• New game: quit without a winner.',
     'If the call that won the game was a mistake, you can also undo it from '
         'the results.',
   ]),
