@@ -40,7 +40,7 @@ void main() {
   testWidgets('renders the title without layout errors', (tester) async {
     await pumpHome(tester);
 
-    expect(find.text('MATCH THAT!'), findsOneWidget);
+    expect(find.text('MATCH\nTHAT!'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
