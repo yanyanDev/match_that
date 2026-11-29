@@ -29,9 +29,10 @@ const _sections = [
         'comes up. Harder tricks are worth more.',
   ]),
   _Section('THE TIMER', [
-    'Each trick gets one 60-second clock, shared by everyone. It starts '
-        'after a 3-2-1 countdown. If time runs out, nobody scores, the trick '
-        'is dropped for the rest of the game, and a new one comes up.',
+    'Each trick gets one clock, shared by everyone. The more players, the '
+        'more time. It starts after a 3-2-1 countdown. If time runs out, '
+        'nobody scores, the trick is dropped for the rest of the game, and a '
+        'new one comes up.',
   ]),
   _Section('TOO HARD?', [
     'If everyone misses a trick twice (two full rounds), it\'s dropped for '

@@ -277,7 +277,11 @@ void main() {
       expect(GameLength.quickplay.target, 10);
       expect(GameLength.full.target, 30);
 
-      final c = GameConfig.forSetup(Difficulty.intermediate, GameLength.full);
+      final c = GameConfig.forSetup(
+        Difficulty.intermediate,
+        GameLength.full,
+        playerCount: 2,
+      );
       expect(c.target, 30);
       expect(c.trickTime, const Duration(seconds: 60));
       expect(c.countdown, const Duration(seconds: 3));
@@ -287,6 +291,25 @@ void main() {
         [20, 60, 20],
       );
     });
+
+    // §4, G1: max(60 s, 20 s + 10 s × players).
+    for (final (players, seconds) in [
+      (2, 60),
+      (3, 60),
+      (4, 60),
+      (5, 70),
+      (6, 80),
+      (8, 100),
+    ]) {
+      test('G1: $players players get $seconds s per trick', () {
+        final c = GameConfig.forSetup(
+          Difficulty.beginner,
+          GameLength.quickplay,
+          playerCount: players,
+        );
+        expect(c.trickTime, Duration(seconds: seconds));
+      });
+    }
   });
 
   // -------------------------------------------------------------------------
@@ -605,6 +628,7 @@ void main() {
         config: GameConfig.forSetup(
           Difficulty.intermediate,
           GameLength.quickplay,
+          playerCount: 2,
         ),
         library: realLibrary,
         random: Random(seed),

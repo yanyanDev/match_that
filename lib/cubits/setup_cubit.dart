@@ -63,7 +63,8 @@ class SetupState {
   bool get canStart => players != null;
 
   /// The engine settings for this setup (G1).
-  GameConfig get config => GameConfig.forSetup(difficulty, length);
+  GameConfig get config =>
+      GameConfig.forSetup(difficulty, length, playerCount: playerCount);
 
   SetupState _copyWith({
     List<String>? names,
