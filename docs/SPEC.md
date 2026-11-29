@@ -14,21 +14,21 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 | # | Rule | Why |
 |---|------|-----|
 | R1 | Each attempt ends with one tap: **Landed** or **Missed**. One attempt per turn; the turn advances on every tap. | App can't see the board, so it needs explicit input; one attempt per turn creates pressure. |
-| R2 | No automatic pauses. A **Pause** button stops the timer and opens a menu: **Resume**, **Undo last call**, **End game**. | Keeps the game fast; undo lives in the menu to keep the play screen clean. |
+| R2 | No automatic pauses. A **Pause** button stops the timer and opens the **pause menu** (contents: §7, item 7). | Keeps the game fast; undo lives in the menu to keep the play screen clean. |
 | R3 | Undo is **one step** and **never rewinds the timer**. | Prevents undo from being used to buy time. |
 | R4 | Undoing a **Landed** restores the previous trick with `remaining_at_tap − time_elapsed_on_new_trick`. If ≤ 0, the restored trick is treated as expired. Undoing a **Missed** restores the turn and miss counter; the clock is untouched. | One continuous clock, consistent with R3. |
 | R5 | A trick ends when it is **landed**, its **timer expires**, or after **two full rounds of misses** (miss count ≥ 2 × players). | Timer adds tension; miss limit stops unlandable tricks dragging, especially with 2 players. Two rounds = leniency. |
 | R6 | Landing awards the trick's points to the active player and generates a new trick. | — |
 | R7 | **Turn order never breaks.** After any trick ends, the next player in order starts the new trick. | Simple; fairness evens out over a game. |
 | R8 | Only **landed** tricks count toward the target (Quickplay 10 / Full 30). | Original design intent. |
-| R9 | **End game** (pause menu) ends any game immediately; current scores decide the winner. | Escape hatch for games that stall (R8 can otherwise never terminate on a too-hard difficulty). |
+| R9 | **End game** (pause menu) ends any game immediately (once someone has scored, U8); current scores decide the winner. | Escape hatch for games that stall (R8 can otherwise never terminate on a too-hard difficulty). |
 | R10 | Ties go to **sudden death** (see §3). | Decisive finish. |
 
 ## 3. Sudden death (step 6)
 
 | # | Rule |
 |---|------|
-| S1 | **Trigger:** when the game would end with **2+ winners** (G10) by reaching the target or by End game, sudden death starts among the tied players instead of `gameOver`. If it ended because **nothing is drawable** (G9), there's nothing to play: it's a **shared win**. When End game starts sudden death, round 1 gets a **freshly drawn** trick; the unfinished one is not discarded. |
+| S1 | **Trigger:** when the game would end with **2+ winners** (G10) by reaching the target or by End game, sudden death starts among the tied players instead of `gameOver`. (Because of U8, End game is never available at 0–0, so it can never start a sudden death at 0–0.) If it ended because **nothing is drawable** (G9), there's nothing to play: it's a **shared win**. When End game starts sudden death, round 1 gets a **freshly drawn** trick; the unfinished one is not discarded. |
 | S2 | Sudden death starts with the **countdown**; each later round's trick gets the **reveal**. |
 | S3 | **Rounds:** every remaining player gets **exactly one attempt** at the **same trick**, one call each (Matched or Missed). **No timer** in sudden death: ticks only run the countdown and reveal. |
 | S4 | **End of a round** (everyone remaining has called): landers stay, missers are out. **If nobody landed, nobody is out.** If exactly one player remains, they **win** (`gameOver`). Otherwise a new round starts with a **new trick**. |
@@ -40,7 +40,7 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 
 ## 4. Timer & app lifecycle
 
-- Each trick has a timer; length depends on difficulty. **Start value: 60 s for all difficulties**, tune in playtesting.
+- Each trick has a timer that **scales with the player count**: **max(60 s, 20 s + 10 s × players)** — 2–4 players 60 s, 5 players 70 s, 6 players 80 s, 8 players 100 s. Same for all difficulties for now; the minimum, base and per-player numbers are all tuning values (playtest 1, tracker #7).
 - **3-2-1 countdown** at game start (shows the starting player). The timer starts after "1".
 - **Trick reveal (~1 s)** before every subsequent trick, in the next player's color: "NEW TRICK", or "TIME'S UP" / "MISSED OUT" when the previous trick was discarded. The trick timer starts **after** the reveal. Engine models this as a transition state with a configurable duration (0 in tests).
 - Pause stops the timer. **Resume runs the 3-2-1 countdown.**
@@ -52,7 +52,7 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 
 | # | Rule |
 |---|------|
-| G1 | **Settings:** mode (only `turnBased` playable in v1), difficulty, length (**Quickplay 10 / Full 30** landed tricks). Timer per difficulty is config with default **60 s**; countdown **3 s** and reveal **1 s** are config too (0 allowed in tests). |
+| G1 | **Settings:** mode (only `turnBased` playable in v1), difficulty, length (**Quickplay 10 / Full 30** landed tricks). Trick time is config: **max(minimum 60 s, base 20 s + 10 s per player)** (§4), fixed for the whole game; countdown **3 s** and reveal **1 s** are config too (0 allowed in tests). |
 | G2 | **Phases:** `countdown` → `attempting` ⇄ `reveal` → `gameOver`. The trick timer runs **only in `attempting`**. Pause (step 5) is separate. |
 | G3 | **Time input:** the engine receives `tick(Duration elapsed)` in milliseconds from the Cubit. Leftover time **carries over**: a tick longer than what's left of a phase finishes it and spends the rest in the next phase. The UI rounds remaining time **up** to whole seconds for display. |
 | G4 | **Inputs** are `landed()` and `missed()`. They only count in `attempting`; at any other time (countdown, reveal, game over, or after a tick already expired the trick) they are **ignored** and the state is unchanged. |
@@ -74,7 +74,8 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 | U4 | The undo is **cleared** by the next call, a timeout, End game, or using it. A timeout is not a call and can't be undone. |
 | U5 | Undo restores the state from **just before the call** (trick, scores, landed count, miss count, turn, bags — a newly drawn trick goes back in its bag and a miss-out discard is undone), then **subtracts the trick time spent since the call** (R3, R4). Only time in `attempting` counts — reveal, countdown and paused time do not. If that leaves the restored trick with ≤ 0 time, it **times out** immediately (G7). This one rule covers all three cases: a plain miss (same trick, clock unchanged), a landing, and a miss-out. |
 | U6 | After an undo the game is **paused**; Resume continues with the countdown. Undo from the Results screen returns to the paused game. |
-| U7 | **End game** (pause menu) goes to `gameOver` with reason "ended by players"; winners per G10 (a tie goes to sudden death, step 6). |
+| U7 | **End game** (pause menu) goes to `gameOver` with reason "ended by players"; winners per G10 (a tie goes to sudden death, step 6). Only available once someone has scored (see U8). |
+| U8 | **End game needs a score:** in normal play it is only available once **at least one player has scored** (`canEndGame`); at 0–0 the engine ignores it and the pause menu hides it, so End game can never start a sudden death at 0–0. In **sudden death** it is always available (S7). At 0–0 the only way out is **New game** (D17). (Playtest 1, tracker #6.) |
 
 ## 4c. App layer: Cubits (step 7)
 
@@ -141,9 +142,9 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 2. **Setup** — players (stepper, 2–8) → game length → difficulty → player names (separate Names screen) → Start game. **Mode row hidden in v1**; the settings model still has `mode` (defaults to Default) and limits derive from it. When Rush ships, add "00 / MODE" at the top.
 3. **Names** — editable default names, each with its **auto-assigned color** (P3).
 4. **Countdown** — 3-2-1 with current player; used at game start and on Resume.
-5. **Game** — progress label (counts **landed** tricks, R8), score cards for all players (scrolling row, D3), current turn + up next, trick card (difficulty, points, **name only — no description**, T5), timer + bar, **Missed** / **Matched** buttons, Pause. "Matched" is the UI label for Landed.
+5. **Game** — progress label (counts **landed** tricks, R8), score grid for all players (D3), current turn + up next, trick card (difficulty, points, **name only — no description**, T5), timer + bar, **Missed** / **Matched** buttons, Pause. "Matched" is the UI label for Landed.
 6. **Trick reveal** — ~1 s transition (see §4).
-7. **Pause menu** — Resume, Undo last call, End game.
+7. **Pause menu** — current standings (D19), Resume, Undo last call, End game (only once someone has scored, U8), New game (D17).
 8. **Sudden death** — game screen variant with banner; tied players only.
 9. **Results** — winner (or sudden-death winner / shared win), final standings, **Play again** (= Rematch, same setup) / **New game** (back to Setup).
 
@@ -153,20 +154,24 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 |---|------|
 | D1 | **Player palette** (P3b), seat 1–8: Lime `#D9FF43`, Sky `#7CC8FF`, Tangerine `#FFA24C`, Pink `#FF8FC7`, Mint `#5EE6B0`, Lavender `#B9A6FF`, Sun `#FFD84D`, Coral `#FF7A6B`. Black text (`#1A1A1A`) on every one is ≥ 6.8 : 1 contrast. They are all close to the cream background, so colored surfaces keep a **1 px black border**. Seat 1 = Lime matches the Figma. |
 | D2 | The **active player's score card fills with that player's color**; other cards are cream with a black border. The current-turn name and the reveal use the player's color too. Lime stays the UI accent (Matched, Start, primary buttons). |
-| D3 | **Score cards** sit in a **horizontal scrolling row** (same card as Figma); the active card scrolls into view automatically. |
-| D4 | **Game screen:** progress label "LANDED n/10" (R8); trick card with difficulty, points, **name only** (T5), time left rounded **up** (G3) and a progress bar; **Missed** and **Matched** at least **72 dp** tall with a **16 dp** gap; Pause top-right. It rebuilds the timer only when the shown second or bar changes (`buildWhen`), not on every 100 ms tick. |
+| D3 | **Score grid, no scrolling** (replaces the scrolling row; playtest 1, tracker #3): **2 columns** for 2–4 players, **4 columns × 2 rows** for 5–8. The active **score card** fills with the player's color (D2). Each score card has a **seat badge**: the seat digit ("1", not "01"); inactive = the player's color with a black border, active = black with a cream digit (the palette pass, tracker #8, may restyle it). Long names are cut off with an ellipsis in the **4-column grid**; the **full name always shows** in the current-turn line, shrinking to fit if needed. **Sudden death** keeps its remaining-players list (§7, item 8) without badges, laid out as a **compact two-column list** like D19. In every grid and two-column list, **seat order runs across**, then down, and **names may be cut with an ellipsis**. |
+| D4 | **Game screen:** progress label "LANDED n/10" (R8); trick card with difficulty, points, **name only** (T5) — see D18 for how points and difficulty look — time left rounded **up** (G3) and a progress bar; **Missed** and **Matched** at least **72 dp** tall with a **16 dp** gap; Pause top-right. It rebuilds the timer only when the shown second or bar changes (`buildWhen`), not on every 100 ms tick. |
 | D5 | Screens not in the Figma — **trick reveal, pause menu, sudden-death banner, tie / shared-win results, library error** — are designed by Claude Code in the Figma's style (cream background, black ink, lime accent, Anton / IBM Plex Mono / Inter, square-cornered outlined boxes) and reviewed on the emulator. |
 | D6 | **Navigation:** Flutter's plain `Navigator` (push/pop), no router package. Flow: Home → Setup → Names → Game (countdown, reveal, pause menu and sudden death happen **inside** the game screen) → Results. Play again = `rematch` on the same Cubit; New game → back to Setup with the setup kept for this session (saving it across launches is step 10). |
-| D7 | **Results:** headline names the winner ("ALEX WINS!", "ALEX WINS IN SUDDEN DEATH!", or "ALEX & SAM SHARE THE WIN!"); standings sorted by score; **Play again**, **New game**, and **Undo last call** only when `canUndo` (U3, S8). |
+| D7 | **Results:** headline names the winner ("ALEX WINS!", "ALEX WINS IN SUDDEN DEATH!", or "ALEX & SAM SHARE THE WIN!"; with **4 or more** winners the headline is "**N PLAYERS SHARE THE WIN!**" (N = the number of winners) and the names appear in the standings below, D20); standings sorted by score; **Play again**, **New game**, and **Undo last call** only when `canUndo` (U3, S8). |
 | D8 | **Setup cleanup for v1:** remove the ☰ menu and the "your own boards" helper text (Rush only). **How to play** opens a simple text screen with the Default-mode rules in plain words. |
 | D9 | **Debug screen** (A5) is deleted once Setup can start a real game. |
-| D10 | **Widget tests:** each screen gets a small smoke test (renders without errors; its main buttons call the right Cubit method). No screenshot/golden tests in v1. |
-| D11 | **System Back during a game acts as Pause:** it opens the pause menu (or does nothing if already paused). Leaving a game is only through **End game**. Back is normal on every other screen. |
+| D10 | **Widget tests:** each screen gets a small smoke test (renders without errors; its main buttons call the right Cubit method). No screenshot/golden tests in v1. Tests that check **fit or overflow** load the real fonts (Anton, IBM Plex Mono, Inter), since the default test font is much wider. |
+| D11 | **System Back during a game acts as Pause:** it opens the pause menu (or does nothing if already paused). Leaving a game is only through **End game** or **New game** in the pause menu (D17). Back is normal on every other screen. |
 | D12 | The app is **portrait only** (Android and iOS). |
 | D13 | **Names screen:** a list of rows (seat number, name or its "Player N" default, color tag, ↗). **Tapping a row opens an edit dialog** with one text field (max **12 characters** enforced while typing, P3a) and **Cancel / Save**. Saving a duplicate is allowed but shows its **error under both rows** (A4), and Start game stays disabled until it's fixed. The helper text reads "Tap a name to change it. Leave it blank to use Player N." **Done** returns to Setup. |
 | D14 | **Start game** on Setup creates a `GameCubit` from the setup and opens the Game screen. **New game** returns to Setup with the setup kept for this session; Back from Setup goes to Home. |
 | D15 | **Results details** (extends D7, Figma 05): "GAME COMPLETE" label, the D7 headline, game length ("QUICK PLAY" / "FULL GAME") and "FINAL STANDINGS". Rows ranked by score; **tied scores share a rank number**. Winners always rank above everyone else, so a **sudden-death winner ranks above the tied players they knocked out** even with equal points (S5: no points in sudden death); equal scores share a rank only within the same group. Winner rows fill with **the winner's player color** (D2). A sudden-death winner's row is marked "SUDDEN DEATH". Buttons: **Play again** (primary), **New game** (secondary), **Undo last call** (only when `canUndo`). Results uses the **same `GameCubit`** as the game (Undo and Play again need it). System Back on Results = New game. |
-| D16 | **How to play** opens from Setup's "HOW TO PLAY" row: a scrolling text screen with the Default-mode rules in plain words (turns, Matched/Missed, timer, two rounds of misses, landed tricks count toward 10/30, pause and undo, sudden death). The wording is the **developer's to approve**. |
+| D16 | **How to play** opens from Setup's "HOW TO PLAY" row: a scrolling text screen with the Default-mode rules in plain words (turns, Matched/Missed, timer, two rounds of misses, landed tricks count toward 10/30, pause and undo, sudden death). The wording is the **developer's to approve**, and any PR that changes a rule it describes (timer, pause menu, …) updates it. |
+| D17 | **New game in the pause menu** (playtest 1, tracker #5): leaves the game **at any score** and returns to Setup with the setup kept (D14) — no Results, no sudden death. If **anyone has scored**, a confirm dialog asks first ("Leave this game? Scores will be lost." **Stay** / **Leave**). System **Back while the dialog is open = Stay**. Whether anyone has scored comes from an engine getter, not the widget. Leaving closes the `GameCubit` (and releases the wakelock, L3). |
+| D18 | **Trick card** (playtest 1, tracker #2): points as a **large Anton number in an outlined box with "PTS" underneath**; difficulty as **1–3 filled bars** with the level name in small mono text beside them. **No card tint** by difficulty (it would clash with player colors and with colorblind support). In **sudden death** the points box is hidden (no points are scored, S5). |
+| D19 | **Standings in the pause menu** (playtest 1, tracker #4): every player's name and current score, in **seat order**, with the current player marked. Shown as a **compact two-column list** (up to 4 rows) so 8 players fit without scrolling. Seat order runs **across**, then down (as in D3). In sudden death, **everyone not still in** (eliminated or never tied) is marked **OUT beside their score** (the score stays visible). |
+| D20 | **Smallest supported screen: 360 × 640 dp.** Every screen must fit without overflow there with **8 players, 12-character names and the longest trick name**; widget tests check that size as well as the default. The 640 dp **includes a 24 dp status bar** and assumes **gesture navigation** (no bottom navigation bar inset). The check uses the **default system text size** (large text sizes are out of scope for v1), **except the Home title**, which must also fit at large system text sizes (tracker #1: it isn't known whether the playtest phone used large text). Screens that already scroll may scroll; screens a rule keeps scroll-free (D3, D19) may not. On the **Game screen**, when space runs out, the **trick name shrinks first, then the timer number; the Missed/Matched buttons never shrink** (D4). |
 
 
 ## 8. Persistence, platforms, tech, testing
@@ -193,11 +198,13 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 | Speed bonus / scoring variants | Scoring is one function. |
 | Screenshot / golden tests | Screens still changing. |
 | iOS release | No code changes expected; needs Mac/cloud CI. |
-| **Tuning values:** timer per difficulty, base/stance/modifier points, difficulty thresholds, tier weights | All data/config — set by playtesting. |
+| **Tuning values:** trick timer (minimum / base / per player), base/stance/modifier points, difficulty thresholds, tier weights | All data/config — set by playtesting. |
 
 ## 10. Build order
 
 Each step is small, testable, and ends with a commit.
+
+**After playtest 1**, work is prioritised in the **Match That! Playtest Tracker (Nov 24)** sheet (Now → Palette pass → Grill → Later → With Rush). Items that change rules or design decisions update this spec first; the tracker's Status column follows the PRs. Order for the "Now" items: this spec → #1 title → #7 timer → #6 `canEndGame` **together with #5 New game** (button and confirm dialog), so a 0–0 game always has a way out → #3 score grid → #2 trick card → #4 standings → **D20 audit**: check Setup, Names, Countdown, the **trick reveal** (up to seven names in "… ARE OUT") and Results at 360 × 640 dp, the screens no other PR touches, **including the D7 headline change for 4+ winners** (`results_display.dart` and its tests).
 
 ✅ = done.
 
@@ -211,7 +218,7 @@ Each step is small, testable, and ends with a commit.
 5. **Pause, undo, end game:** single snapshot, continuous-clock undo (R4), end game. *(tests first)* ✅
 6. **Sudden death.** *(tests first)* ✅
 7. **Cubits (§4c):** GameCubit (wraps the engine, owns the 100 ms clock), SetupCubit, trick library loading, and a throwaway debug screen; `bloc_test` coverage. ✅
-8. **Screens (§7, D1–D10)**, one PR each: ✅
+8. **Screens (§7, D1–D16)**, one PR each: ✅
    - 8a. Theme and shared widgets: colors, palette (D1), fonts, buttons, score card.
    - 8b. Game screen with countdown, reveal, pause menu and sudden death, opened from the debug entry with the default setup.
    - 8c. Setup and Names wired to `SetupCubit`; Home → Setup → Names → Game; delete the debug screen (D9).
