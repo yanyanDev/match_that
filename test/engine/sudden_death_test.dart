@@ -61,10 +61,12 @@ void main() {
       expect(sd.bags.discardedIds, isEmpty); // t2 is not discarded
     });
 
-    test('End game at 0–0 starts sudden death among everyone', () {
+    test('End game with everyone tied on points starts sudden death among '
+        'everyone', () {
       final (game, start) = startGame(players: 3, library: equalLibrary(6));
+      final s = play(game, start, 'LLL'); // 1–1–1, target 10
 
-      final sd = game.endGame(game.pause(start));
+      final sd = game.endGame(game.pause(s));
       expect(sd.inSuddenDeath, isTrue);
       expect(ids(sd.remainingPlayers), ['p1', 'p2', 'p3']);
     });
@@ -253,9 +255,9 @@ void main() {
     });
 
     test('round 1 after End game: the current player starts if tied', () {
-      // p1 misses: p2's turn, everyone on 0.
+      // Everyone lands one, then p1 misses: p2's turn, everyone on 1.
       final (game, start) = startGame(players: 3, library: equalLibrary(6));
-      final sd = game.endGame(game.pause(play(game, start, 'M')));
+      final sd = game.endGame(game.pause(play(game, start, 'LLLM')));
 
       expect(sd.currentPlayer.id, 'p2');
       expect(sd.suddenDeath!.roundStarter, 1);
