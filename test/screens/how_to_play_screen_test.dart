@@ -71,4 +71,21 @@ void main() {
     expect(find.byType(HowToPlayScreen), findsNothing);
     expect(find.text(belowPage), findsOneWidget);
   });
+
+  testWidgets('5. THE TIMER says more players get more time (§4, D16)', (
+    tester,
+  ) async {
+    await pumpHowToPlay(tester);
+
+    await tester.scrollUntilVisible(find.text('THE TIMER'), 200);
+    await tester.pump();
+    expect(
+      find.textContaining(
+        'Each trick gets one clock, shared by everyone. The more players, '
+        'the more time.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('60-second'), findsNothing);
+  });
 }

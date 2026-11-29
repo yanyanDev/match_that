@@ -420,7 +420,11 @@ void main() {
       // Tricks are worth 1–6, and from step 8 on only A lands, so A ends
       // with at least 9 points and B with at most 6: no tie.
       final c = GameCubit(
-        config: GameConfig.forSetup(Difficulty.beginner, GameLength.quickplay),
+        config: GameConfig.forSetup(
+          Difficulty.beginner,
+          GameLength.quickplay,
+          playerCount: 2,
+        ),
         players: makePlayers(2),
         library: [for (var i = 0; i < 6; i++) trick('t$i', i + 1)],
         random: Random(7),

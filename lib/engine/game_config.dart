@@ -23,7 +23,7 @@ class GameConfig {
   GameConfig({
     required this.target,
     required this.weights,
-    this.trickTime = const Duration(seconds: 60),
+    this.trickTime = minTrickTime,
     this.countdown = const Duration(seconds: 3),
     this.reveal = const Duration(seconds: 1),
   }) {
@@ -41,12 +41,33 @@ class GameConfig {
     }
   }
 
-  /// The spec's defaults for a game of [difficulty] and [length] (G1, T8).
-  factory GameConfig.forSetup(Difficulty difficulty, GameLength length) =>
-      GameConfig(
-        target: length.target,
-        weights: DrawWeights.defaultsFor(difficulty),
-      );
+  // Trick time tuning values (§4, G1), set by playtesting. A game gets
+  // max(minTrickTime, baseTrickTime + trickTimePerPlayer × players).
+
+  /// No game gets less than this per trick.
+  static const minTrickTime = Duration(seconds: 60);
+
+  /// The part of the trick time that doesn't depend on the player count.
+  static const baseTrickTime = Duration(seconds: 20);
+
+  /// Added to [baseTrickTime] for every player.
+  static const trickTimePerPlayer = Duration(seconds: 10);
+
+  /// The spec's defaults for a game of [difficulty] and [length] with
+  /// [playerCount] players (G1, T8). The trick time is worked out here and
+  /// stays the same for the whole game.
+  factory GameConfig.forSetup(
+    Difficulty difficulty,
+    GameLength length, {
+    required int playerCount,
+  }) {
+    final scaled = baseTrickTime + trickTimePerPlayer * playerCount;
+    return GameConfig(
+      target: length.target,
+      weights: DrawWeights.defaultsFor(difficulty),
+      trickTime: scaled > minTrickTime ? scaled : minTrickTime,
+    );
+  }
 
   /// Landed tricks needed to end the game (R8).
   final int target;

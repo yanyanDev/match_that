@@ -47,6 +47,20 @@ void main() {
       expect(config.weights.toString(), 'DrawWeights(80/20/0)');
     });
 
+    test('changing the player count changes the trick time (G1)', () {
+      final c = SetupCubit(); // 2 players
+      expect(c.state.config.trickTime, const Duration(seconds: 60));
+
+      c
+        ..addPlayer()
+        ..addPlayer()
+        ..addPlayer(); // 5 players
+      expect(c.state.config.trickTime, const Duration(seconds: 70));
+
+      c.removePlayer(); // 4 players
+      expect(c.state.config.trickTime, const Duration(seconds: 60));
+    });
+
     test('can add a player, cannot remove one (P1: 2–8)', () {
       final s = SetupCubit().state;
 
