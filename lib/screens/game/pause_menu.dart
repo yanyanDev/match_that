@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../cubits/game_cubit.dart';
@@ -8,7 +8,8 @@ import '../../ui/app_text_styles.dart';
 import '../../ui/widgets/primary_button.dart';
 import '../../ui/widgets/secondary_button.dart';
 
-/// The pause menu panel (R2): Resume, Undo last call, End game (§7 screen 7).
+/// The pause menu panel (R2): Resume, Undo last call, End game, New game
+/// (§7 screen 7).
 ///
 /// Drawn by the Game screen on top of the game while `state.paused` is true,
 /// rather than opened with showDialog: it can never be out of step with the
@@ -45,12 +46,68 @@ class PauseMenu extends StatelessWidget {
                 // null = disabled: nothing to undo (U3, U4).
                 onPressed: state.canUndo ? game.undo : null,
               ),
+              // Hidden, not just disabled, at 0–0 (U8).
+              if (state.canEndGame) ...[
+                const SizedBox(height: 12),
+                SecondaryButton(label: 'END GAME', onPressed: game.endGame),
+              ],
               const SizedBox(height: 12),
-              SecondaryButton(label: 'END GAME', onPressed: game.endGame),
+              SecondaryButton(
+                label: 'NEW GAME',
+                onPressed: () => _newGame(context),
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// Leaves the game for Setup, asking first if anyone has scored (D17).
+  ///
+  /// Popping the Game page disposes it, which closes the GameCubit and
+  /// releases the wakelock (L3). PopScope only stops system Back, not this.
+  Future<void> _newGame(BuildContext context) async {
+    // Taken before the await: afterwards this context may be out of date.
+    final navigator = Navigator.of(context);
+    if (state.anyoneScored) {
+      // The Future completes when the dialog closes: true for LEAVE, false
+      // for STAY, null for system Back or a tap outside (also Stay).
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (_) => const _LeaveDialog(),
+      );
+      if (leave != true) return;
+    }
+    navigator.pop();
+  }
+}
+
+/// "Leave this game?" with Stay and Leave (D17).
+class _LeaveDialog extends StatelessWidget {
+  const _LeaveDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.cream,
+      shape: const RoundedRectangleBorder(
+        side: BorderSide(color: AppColors.ink),
+      ),
+      content: Text(
+        'Leave this game? Scores will be lost.',
+        style: AppTextStyles.body.copyWith(color: AppColors.ink),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('STAY', style: AppTextStyles.button),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('LEAVE', style: AppTextStyles.button),
+        ),
+      ],
     );
   }
 }

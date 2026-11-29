@@ -233,8 +233,8 @@ void main() {
       expect(ids(tied.winners), ['p1', 'p2']);
     });
 
-    // A pause in the game-start countdown is always 0–0, a tie: see
-    // sudden_death_test.dart.
+    // A pause in the game-start countdown is always 0–0, where there is no
+    // End game (U8): see end_game_test.dart.
     test('works from a pause in a reveal', () {
       final (game, start) = startGame(config: timed());
       final reveal = game.landed(game.tick(start, secs(3)));
@@ -260,10 +260,12 @@ void main() {
     });
 
     test('ignored when not paused (it is a pause-menu action)', () {
+      // p1 has scored, so only "not paused" can be what ignores it.
       final (game, start) = startGame(config: timed());
-      expect(game.endGame(start), same(start));
+      final reveal = game.landed(game.tick(start, secs(3)));
+      expect(game.endGame(reveal), same(reveal));
 
-      final playing = game.tick(start, secs(3));
+      final playing = game.tick(reveal, secs(1));
       expect(game.endGame(playing), same(playing));
     });
 
@@ -288,7 +290,11 @@ void main() {
   group('immutability (G11)', () {
     test('pause, resume and endGame leave the previous state untouched', () {
       final (game, start) = startGame(config: timed());
-      final playing = game.tick(start, secs(13));
+      // p1 lands first, so End game really does something below (U8).
+      final playing = game.tick(
+        game.landed(game.tick(start, secs(3))),
+        secs(11),
+      );
       final before = summary(playing);
 
       final p = game.pause(playing);
@@ -297,7 +303,7 @@ void main() {
 
       final pBefore = summary(p);
       game.resume(p);
-      game.endGame(p);
+      expect(game.endGame(p).phase, GamePhase.gameOver);
       expect(p.paused, isTrue);
       expect(summary(p), pBefore);
     });

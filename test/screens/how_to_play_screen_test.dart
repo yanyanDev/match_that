@@ -15,7 +15,7 @@ const headings = [
   'THE TIMER',
   'TOO HARD?',
   'WINNING',
-  'PAUSE, UNDO, END GAME',
+  'PAUSE MENU',
   'SUDDEN DEATH',
 ];
 
@@ -51,15 +51,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('3. the menu choices are three separate lines', (tester) async {
+  testWidgets('3. the menu choices are four separate lines (U8, D17)', (
+    tester,
+  ) async {
     await pumpHowToPlay(tester);
 
-    await tester.scrollUntilVisible(find.text('PAUSE, UNDO, END GAME'), 200);
+    await tester.scrollUntilVisible(find.text('PAUSE MENU'), 200);
     // scrollUntilVisible ends with a jump; pump a frame so the lines below
     // the heading count as on screen.
     await tester.pump();
-    for (final choice in ['Resume', 'Undo last call', 'End game']) {
-      expect(find.textContaining(choice), findsWidgets);
+    for (final choice in ['• Resume', '• Undo last call']) {
+      await tester.scrollUntilVisible(find.textContaining(choice), 100);
+      expect(find.textContaining(choice), findsOneWidget);
+    }
+    // The developer's approved wording (D16).
+    for (final line in [
+      '• End game: the current scores decide, and a tie still goes to sudden '
+          'death. Needs at least one score.',
+      '• New game: quit without a winner.',
+    ]) {
+      await tester.scrollUntilVisible(find.text(line), 100);
+      expect(find.text(line), findsOneWidget);
     }
   });
 

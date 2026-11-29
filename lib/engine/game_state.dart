@@ -229,6 +229,14 @@ class GameState {
       (paused ||
           (phase == GamePhase.gameOver && (endReason?.endedByCall ?? false)));
 
+  /// Whether at least one player has points (U8). Also decides whether
+  /// leaving the game asks first (D17).
+  bool get anyoneScored => scores.values.any((points) => points > 0);
+
+  /// Whether "End game" is offered: from the pause menu, once someone has
+  /// scored, and always in sudden death (U7, U8, S7).
+  bool get canEndGame => paused && (suddenDeath != null || anyoneScored);
+
   /// The player whose turn it is.
   Player get currentPlayer => _playerAt(turnOrder.current);
 

@@ -307,12 +307,16 @@ void main() {
     });
 
     test('End game on a tie: sudden death countdown, running (S1, S2)', () {
-      final c = makeCubit();
+      final c = makeCubit(library: equalLibrary(6));
       clock.elapse(secs(3));
+      c.matched(); // p1: 1 point
+      clock.elapse(secs(1));
       c
+        ..matched() // p2: 1 point
         ..pause()
-        ..endGame(); // 0–0
+        ..endGame();
 
+      expect(c.state.scores, {'p1': 1, 'p2': 1});
       expect(c.state.inSuddenDeath, isTrue);
       expect(c.state, inPhase(GamePhase.countdown));
       expect(clock.isRunning, isTrue);
@@ -385,7 +389,20 @@ void main() {
     blocTest<GameCubit, GameState>(
       'endGame when not paused',
       build: () => makeCubit(config: instant()),
-      act: (c) => c.endGame(),
+      act: (c) => c
+        ..matched() // someone has scored, so only "not paused" stops it
+        ..endGame(),
+      skip: 1,
+      expect: () => [],
+    );
+
+    blocTest<GameCubit, GameState>(
+      'endGame while paused at 0–0 (U8)',
+      build: () => makeCubit(config: instant()),
+      act: (c) => c
+        ..pause()
+        ..endGame(),
+      skip: 1,
       expect: () => [],
     );
 

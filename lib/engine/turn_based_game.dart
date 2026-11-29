@@ -162,9 +162,10 @@ class TurnBasedGame {
   /// End game from the pause menu (R9, U7): gameOver now, current scores
   /// decide the winners (G10). A tie starts sudden death instead (S1), with
   /// the undo cleared (U4); End game during sudden death is a shared win
-  /// among the players still in (S7). Ignored when not paused.
+  /// among the players still in (S7). Ignored, keeping the undo, unless
+  /// [GameState.canEndGame]: not paused, or 0–0 in normal play (U8).
   GameState endGame(GameState state) {
-    if (!state.paused) return state;
+    if (!state.canEndGame) return state;
     final ended = state.copyWith(paused: false, clearResumeTo: true);
     if (ended.suddenDeath == null && ended.winners.length >= 2) {
       return _startSuddenDeath(
