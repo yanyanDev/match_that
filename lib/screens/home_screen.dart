@@ -46,7 +46,16 @@ class HomeScreen extends StatelessWidget {
 
               const SizedBox(height: 25),
 
-              const Text('MATCH THAT!', style: AppTextStyles.display),
+              // FittedBox lays the title out with unlimited width, then
+              // shrinks it if it's wider than the screen (narrow phone or
+              // large system text), so a word never breaks (D20). scaleDown
+              // never enlarges it. The \n is needed: with unlimited width
+              // nothing would wrap by itself.
+              const FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text('MATCH\nTHAT!', style: AppTextStyles.display),
+              ),
 
               const SizedBox(height: 15),
 
