@@ -8,25 +8,32 @@ import '../../engine/game_state.dart';
 import '../../engine/trick.dart';
 import '../../ui/app_colors.dart';
 import '../../ui/app_text_styles.dart';
+import 'difficulty_meter.dart';
 import 'game_display.dart';
+import 'points_stamp.dart';
 import 'trick_card_fit.dart';
 
-/// The trick being attempted (Figma 04): difficulty, points, the name only
-/// (T5), and the timer, except in sudden death, which has none (S3).
+/// The trick being attempted (Figma 04, D18): the difficulty meter on top,
+/// the name only (T5), then the timer with the points stamp at its right.
+/// Sudden death has no timer (S3) and no points (S5).
+///
+/// No tint by difficulty (D18): the card is only an ink outline.
 ///
 /// When height runs out, the trick name shrinks first, then the timer
-/// number (D20); see [fitTrickCard].
+/// number and the stamp with it (D20); see [fitTrickCard].
 class TrickCard extends StatelessWidget {
   const TrickCard({
     super.key,
     required this.trick,
     required this.trickTime,
     required this.showTimer,
+    required this.showPoints,
   });
 
   final Trick trick;
   final Duration trickTime;
   final bool showTimer;
+  final bool showPoints;
 
   /// The fixed gaps inside the card, so the measuring below and the layout
   /// can't disagree.
@@ -36,7 +43,6 @@ class TrickCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final points = trick.points == 1 ? '1 POINT' : '${trick.points} POINTS';
     final noTimer = 'NO TIMER · ONE TRY EACH';
     final noTimerStyle = AppTextStyles.label.copyWith(color: AppColors.grey);
 
@@ -59,7 +65,24 @@ class TrickCard extends StatelessWidget {
             direction: Directionality.of(context),
             maxWidth: constraints.maxWidth,
           );
-          final header = measure.height(points, AppTextStyles.label);
+          // The meter's row is as tall as its bars or its label.
+          final header = max(
+            DifficultyMeter.barHeight,
+            measure.height(
+              DifficultyMeter.nameOf(trick.difficulty),
+              DifficultyMeter.labelStyle,
+            ),
+          );
+          // The stamp shares the bottom row, so that row is as tall as the
+          // taller of the two. PointsStamp keeps itself the shorter one;
+          // the max() is a guard in case a restyle changes that.
+          double stampHeight(double timerSize) => showPoints
+              ? PointsStamp.heightFor(
+                  trick.points,
+                  PointsStamp.numberSizeFor(timerSize),
+                  textHeight: measure.height,
+                )
+              : 0;
           final sizes = fitTrickCard(
             available: constraints.maxHeight - header - _headerGap,
             nameHeight: (size) => measure.height(
@@ -68,28 +91,32 @@ class TrickCard extends StatelessWidget {
             ),
             timerHeight: showTimer
                 ? (size) =>
-                      measure.baselineRowHeight([
-                        ('88', TimerReadout.numberStyle(size)),
-                        (TimerReadout.unit, AppTextStyles.label),
-                      ]) +
+                      max(
+                        measure.baselineRowHeight([
+                          ('888', TimerReadout.numberStyle(size)),
+                          (TimerReadout.unit, AppTextStyles.label),
+                        ]),
+                        stampHeight(size),
+                      ) +
                       _barGap +
                       _barHeight
-                : (_) => measure.height(noTimer, noTimerStyle),
+                : (size) => max(
+                    measure.height(noTimer, noTimerStyle),
+                    stampHeight(size),
+                  ),
           );
+
+          final stamp = showPoints
+              ? PointsStamp(
+                  points: trick.points,
+                  numberSize: PointsStamp.numberSizeFor(sizes.timer),
+                )
+              : null;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Text(
-                    trick.difficulty.name.toUpperCase(),
-                    style: AppTextStyles.label,
-                  ),
-                  const Spacer(),
-                  Text(points, style: AppTextStyles.label),
-                ],
-              ),
+              DifficultyMeter(difficulty: trick.difficulty),
               const SizedBox(height: _headerGap),
               Text(
                 trick.name,
@@ -97,13 +124,41 @@ class TrickCard extends StatelessWidget {
               ),
               const Spacer(),
               if (showTimer)
-                TimerReadout(trickTime: trickTime, numberSize: sizes.timer)
+                TimerReadout(
+                  trickTime: trickTime,
+                  numberSize: sizes.timer,
+                  trailing: stamp,
+                )
               else
-                Text(noTimer, style: noTimerStyle),
+                _TrailingRow(
+                  trailing: stamp,
+                  child: Text(noTimer, style: noTimerStyle),
+                ),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+/// [child] taking the row's width, with an optional [trailing] widget (the
+/// points stamp) at the right, both standing on the same bottom edge.
+class _TrailingRow extends StatelessWidget {
+  const _TrailingRow({required this.child, this.trailing});
+
+  final Widget child;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final trailing = this.trailing;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(child: child),
+        if (trailing != null) ...[const SizedBox(width: 12), trailing],
+      ],
     );
   }
 }
@@ -162,16 +217,20 @@ class _TextMeasurer {
 /// The rest of the screen doesn't rebuild for ticks at all.
 ///
 /// [numberSize] is the seconds' font size; the trick card lowers it when
-/// space runs out, after shrinking the trick name (D20).
+/// space runs out, after shrinking the trick name (D20). [trailing] (the
+/// points stamp, D18) sits at the right end of the number row; the bar
+/// stays full width underneath.
 class TimerReadout extends StatelessWidget {
   const TimerReadout({
     super.key,
     required this.trickTime,
     this.numberSize = 64,
+    this.trailing,
   });
 
   final Duration trickTime;
   final double numberSize;
+  final Widget? trailing;
 
   static const unit = 'SECONDS LEFT';
 
@@ -188,14 +247,26 @@ class TimerReadout extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text('${secondsUp(left)}', style: numberStyle(numberSize)),
-                const SizedBox(width: 12),
-                const Text(unit, style: AppTextStyles.label),
-              ],
+            _TrailingRow(
+              trailing: trailing,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text('${secondsUp(left)}', style: numberStyle(numberSize)),
+                  const SizedBox(width: 12),
+                  // With 3 digits and the stamp, "SECONDS LEFT" may not fit:
+                  // it shrinks (never wraps), so the row never grows taller
+                  // than the card measured it.
+                  const Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(unit, style: AppTextStyles.label),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: TrickCard._barGap),
             Container(
