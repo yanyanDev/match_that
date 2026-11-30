@@ -106,7 +106,8 @@ class PlayView extends StatelessWidget {
               child: TrickCard(
                 trick: state.currentTrick!,
                 trickTime: config.trickTime,
-                showTimer: !suddenDeath,
+                showTimer: !suddenDeath, // no timer in sudden death (S3)
+                showPoints: !suddenDeath, // no points either (S5, D18)
               ),
             ),
             const SizedBox(height: 16),

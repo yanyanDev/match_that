@@ -8,8 +8,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_that/engine/game_state.dart';
 import 'package:match_that/engine/players.dart';
-import 'package:match_that/ui/widgets/primary_button.dart';
+import 'package:match_that/screens/game/points_stamp.dart';
 import 'package:match_that/screens/game/remaining_players.dart';
+import 'package:match_that/ui/widgets/primary_button.dart';
 import 'package:match_that/ui/widgets/score_card.dart';
 import 'package:match_that/ui/widgets/seat_badge.dart';
 import 'package:match_that/ui/widgets/secondary_button.dart';
@@ -40,7 +41,13 @@ void main() {
 
     expect(find.text('LANDED 0/2'), findsOneWidget);
     expect(find.text('t0'), findsOneWidget); // trick name only (T5)
-    expect(find.text('1 POINT'), findsOneWidget);
+    // D18: the points stamp ("1" over "PTS") and the difficulty name.
+    Finder inStamp(String text) => find.descendant(
+      of: find.byType(PointsStamp),
+      matching: find.text(text),
+    );
+    expect(inStamp('1'), findsOneWidget);
+    expect(inStamp('PTS'), findsOneWidget);
     expect(find.text('BEGINNER'), findsOneWidget);
     expect(find.text('60'), findsOneWidget);
     expect(find.text('MISSED'), findsOneWidget);
@@ -117,6 +124,7 @@ void main() {
     expect(find.text('MATCHED'), findsOneWidget);
     expect(find.text('LANDED 2/2'), findsNothing);
     expect(find.text('60'), findsNothing); // no timer (S3)
+    expect(find.byType(PointsStamp), findsNothing); // no points (S5, D18)
     expect(tester.takeException(), isNull);
   });
 

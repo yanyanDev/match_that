@@ -119,11 +119,13 @@ GameConfig timed({
   int target = 10,
   Duration countdown = const Duration(seconds: 3),
   Duration reveal = const Duration(seconds: 1),
+  Duration trickTime = GameConfig.minTrickTime,
 }) => GameConfig(
   target: target,
   weights: onlyBeginner,
   countdown: countdown,
   reveal: reveal,
+  trickTime: trickTime,
 );
 
 /// The fields that make two states "the same game", for comparing runs.

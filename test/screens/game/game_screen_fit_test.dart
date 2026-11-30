@@ -9,6 +9,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_that/engine/trick.dart';
+import 'package:match_that/screens/game/points_stamp.dart';
 import 'package:match_that/screens/game/remaining_players.dart';
 import 'package:match_that/screens/game/trick_card.dart';
 import 'package:match_that/ui/widgets/player_name_tag.dart';
@@ -23,8 +24,12 @@ import '../../helpers/game_screen_helpers.dart';
 /// The longest name in assets/tricks.json (37 characters).
 const longestTrick = 'Nollie Front Finger Impossible Revert';
 
-/// [n] 1-point tricks, all with the longest name, so whichever is drawn is
-/// the worst case.
+/// The most points a trick in assets/tricks.json is worth: 2 digits in the
+/// points stamp (D18).
+const mostPoints = 13;
+
+/// [n] tricks, all with the longest name and the most points, so whichever
+/// is drawn is the worst case.
 List<Trick> longLibrary(int n) => [
   for (var i = 0; i < n; i++)
     Trick(
@@ -33,7 +38,7 @@ List<Trick> longLibrary(int n) => [
       trick: longestTrick,
       stance: Stance.regular,
       modifier: null,
-      points: 1,
+      points: mostPoints,
       difficulty: Difficulty.beginner,
     ),
 ];
@@ -80,6 +85,30 @@ void main() {
     expect(tester.takeException(), isNull); // no overflow
     expectAllNames(tester, find.byType(ScoreCard));
     expectWithinScreen(tester, find.byType(TimerReadout));
+    expectWithinScreen(tester, find.byType(PointsStamp)); // D18
+    expectTrickAndCalls(tester);
+  });
+
+  testWidgets('360 × 640, play with the longest timer (100 s for 8 players, '
+      'G1): 3 digits and the points stamp fit', (tester) async {
+    final (_, clock) = await pumpGame(
+      tester,
+      config: timed(target: 10, trickTime: secs(100)),
+      players: eightPlayers,
+      library: longLibrary(6),
+    );
+    useSmallScreen(tester);
+    await elapse(tester, clock, secs(3));
+
+    expect(tester.takeException(), isNull);
+    expectWithinScreen(tester, find.text('100'));
+    expectWithinScreen(
+      tester,
+      find.descendant(
+        of: find.byType(PointsStamp),
+        matching: find.text('$mostPoints'),
+      ),
+    );
     expectTrickAndCalls(tester);
   });
 
@@ -121,13 +150,14 @@ void main() {
     useSmallScreen(tester);
     await elapse(tester, clock, secs(3));
     for (var i = 0; i < 8; i++) {
-      await tapLabel(tester, 'MATCHED'); // everyone 1 point: 8-way tie
+      await tapLabel(tester, 'MATCHED'); // everyone lands once: 8-way tie
       await elapse(tester, clock, secs(i < 7 ? 1 : 3)); // reveal / countdown
     }
     expect(cubit.state.inSuddenDeath, isTrue);
 
     expect(tester.takeException(), isNull);
     expectAllNames(tester, find.byType(RemainingPlayers));
+    expect(find.byType(PointsStamp), findsNothing); // no points (S5, D18)
     expectTrickAndCalls(tester);
   });
 }
