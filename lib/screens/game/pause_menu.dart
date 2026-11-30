@@ -7,9 +7,10 @@ import '../../ui/app_colors.dart';
 import '../../ui/app_text_styles.dart';
 import '../../ui/widgets/primary_button.dart';
 import '../../ui/widgets/secondary_button.dart';
+import 'standings_list.dart';
 
-/// The pause menu panel (R2): Resume, Undo last call, End game, New game
-/// (§7 screen 7).
+/// The pause menu panel (R2): the standings (D19), then Resume, Undo last
+/// call, End game, New game (§7 screen 7).
 ///
 /// Drawn by the Game screen on top of the game while `state.paused` is true,
 /// rather than opened with showDialog: it can never be out of step with the
@@ -22,12 +23,23 @@ class PauseMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final game = context.read<GameCubit>();
+    // In sudden death, everyone not still in (eliminated or never tied) is
+    // OUT (D19). remainingPlayers is the engine's list of who's still in.
+    final stillIn = {for (final p in state.remainingPlayers) p.seat};
+    final outSeats = state.inSuddenDeath
+        ? {
+            for (final p in state.players)
+              if (!stillIn.contains(p.seat)) p.seat,
+          }
+        : const <int>{};
 
+    // 16 dp around and inside the panel (24 before D19), so the standings
+    // and all four buttons fit at 360 × 640 dp (D20).
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(16),
         child: Container(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppColors.cream,
             border: Border.all(color: AppColors.ink),
@@ -37,7 +49,16 @@ class PauseMenu extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text('PAUSED', style: AppTextStyles.headline),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
+              const Text('STANDINGS', style: AppTextStyles.label),
+              const SizedBox(height: 8),
+              StandingsList(
+                players: state.players,
+                scores: state.scores,
+                currentSeat: state.currentPlayer.seat,
+                outSeats: outSeats,
+              ),
+              const SizedBox(height: 16),
               // Resume runs the 3-2-1 countdown first (U2).
               PrimaryButton(label: 'RESUME', onPressed: game.resume),
               const SizedBox(height: 12),
