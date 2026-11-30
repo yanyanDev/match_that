@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:match_that/cubits/game_cubit.dart';
 import 'package:match_that/engine/game_state.dart';
 import 'package:match_that/screens/game/game_screen.dart';
+import 'package:match_that/screens/game/standings_list.dart';
 import 'package:match_that/ui/widgets/secondary_button.dart';
 
 import '../../helpers/game_helpers.dart';
@@ -125,6 +126,58 @@ void main() {
       await tapLabel(tester, 'UNDO LAST CALL');
       expect(find.text('END GAME'), findsNothing);
       expect(find.text('NEW GAME'), findsOneWidget);
+    });
+  });
+
+  group('Standings (D19)', () {
+    /// The row in the pause menu's standings that shows [name].
+    Finder rowOf(String name) => find.ancestor(
+      of: find.descendant(
+        of: find.byType(StandingsList),
+        matching: find.text(name),
+      ),
+      matching: find.byType(StandingRow),
+    );
+
+    Finder inRow(String name, String text) =>
+        find.descendant(of: rowOf(name), matching: find.text(text));
+
+    testWidgets("every player's name and score, the current player marked", (
+      tester,
+    ) async {
+      await pumpPausedAfterAScore(tester); // P1 1–0, P2's turn
+
+      expect(find.text('STANDINGS'), findsOneWidget);
+      expect(inRow('P1', '1'), findsWidgets); // seat badge "1" and score 1
+      expect(inRow('P2', '0'), findsOneWidget);
+      final rows = tester.widgetList<StandingRow>(find.byType(StandingRow));
+      expect(
+        [for (final r in rows) (r.name, r.current)],
+        [('P1', false), ('P2', true)],
+      );
+      expect(find.text('OUT'), findsNothing); // not sudden death
+    });
+
+    testWidgets('sudden death: OUT beside everyone not still in, score '
+        'kept', (tester) async {
+      final (cubit, clock) = await pumpGame(
+        tester,
+        config: timed(target: 2),
+        players: makePlayers(3),
+      );
+      await elapse(tester, clock, secs(3));
+      await tapLabel(tester, 'MATCHED'); // P1: 1–0–0
+      await elapse(tester, clock, secs(1)); // reveal
+      await tapLabel(tester, 'MATCHED'); // P2: 1–1–0, target → P1 v P2
+      expect(cubit.state.inSuddenDeath, isTrue);
+
+      await pressBack(tester); // pause in the sudden-death countdown
+      expect(find.text('PAUSED'), findsOneWidget);
+      expect(find.text('OUT'), findsOneWidget);
+      expect(inRow('P3', 'OUT'), findsOneWidget); // never tied
+      expect(inRow('P3', '0'), findsOneWidget); // its score still shows
+      expect(inRow('P1', 'OUT'), findsNothing);
+      expect(inRow('P2', 'OUT'), findsNothing);
     });
   });
 
