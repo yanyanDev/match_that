@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:match_that/cubits/game_cubit.dart';
 import 'package:match_that/engine/game_config.dart';
 import 'package:match_that/engine/players.dart';
+import 'package:match_that/engine/trick.dart';
 import 'package:match_that/screens/game/game_screen.dart';
 import 'package:match_that/screens/game/screen_wakelock.dart';
 import 'package:match_that/ui/app_theme.dart';
@@ -24,6 +25,7 @@ const belowGame = 'PAGE BELOW THE GAME';
 ///
 /// Uses a real GameCubit with a FakeClock and ZeroRandom: seat 0 (P1)
 /// starts and tricks come out in order (t0, t1, ...), each worth 1 point.
+/// Pass [library] for other tricks (e.g. long names for fit tests).
 /// Returns the Cubit (to check what a tap did) and the clock (to move time).
 ///
 /// A [FakeWakelock] is provided above MaterialApp, where the app provides the
@@ -32,6 +34,7 @@ Future<(GameCubit, FakeClock)> pumpGame(
   WidgetTester tester, {
   GameConfig? config,
   List<Player>? players,
+  List<Trick>? library,
   ScreenWakelock? wakelock,
 }) async {
   tester.view.physicalSize = const Size(1080, 2400);
@@ -42,7 +45,7 @@ Future<(GameCubit, FakeClock)> pumpGame(
   final cubit = GameCubit(
     config: config ?? timed(target: 2),
     players: players ?? makePlayers(2),
-    library: equalLibrary(6),
+    library: library ?? equalLibrary(6),
     random: ZeroRandom(),
     clock: clock,
   );

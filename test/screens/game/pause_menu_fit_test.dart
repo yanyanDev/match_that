@@ -6,34 +6,10 @@
 // reveal: the Game screen's own fit at this size is a later PR (D3, D18).
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:match_that/engine/players.dart';
 
 import '../../helpers/fit_helpers.dart';
 import '../../helpers/game_helpers.dart';
 import '../../helpers/game_screen_helpers.dart';
-
-final eightPlayers = [
-  for (var seat = 0; seat < 8; seat++)
-    Player(
-      id: 'p${seat + 1}',
-      seat: seat,
-      name: 'Long Name 0${seat + 1}', // 12 characters (P3a max)
-      color: PlayerColor.forSeat(seat),
-    ),
-];
-
-/// Every one of [texts] is on screen, below the status bar, and nothing
-/// overflowed.
-void expectOnScreen(WidgetTester tester, List<String> texts) {
-  expect(tester.takeException(), isNull);
-  for (final text in texts) {
-    final rect = tester.getRect(find.text(text));
-    expect(rect.left, greaterThanOrEqualTo(0), reason: text);
-    expect(rect.right, lessThanOrEqualTo(smallScreen.width), reason: text);
-    expect(rect.top, greaterThanOrEqualTo(statusBarHeight), reason: text);
-    expect(rect.bottom, lessThanOrEqualTo(smallScreen.height), reason: text);
-  }
-}
 
 void main() {
   setUpAll(loadAppFonts);

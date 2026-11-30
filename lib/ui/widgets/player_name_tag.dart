@@ -17,18 +17,25 @@ class PlayerNameTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // No width set: the Container shrinks to fit the name, up to the space
-    // its parent allows; then the name ends in "…".
+    // its parent allows. The full name always shows (D3): if it's too wide,
+    // it shrinks instead of being cut.
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: color.color,
         border: Border.all(color: AppColors.ink),
       ),
-      child: Text(
-        name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTextStyles.title,
+      // FittedBox lays its child out at its natural size (the whole name on
+      // one line), then scales it down to fit; `scaleDown` never enlarges.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          name,
+          maxLines: 1,
+          softWrap: false,
+          style: AppTextStyles.title,
+        ),
       ),
     );
   }

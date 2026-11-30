@@ -4,11 +4,14 @@
 // Setup and helpers (real GameCubit, FakeClock, ZeroRandom) are in
 // test/helpers/game_screen_helpers.dart.
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_that/engine/game_state.dart';
 import 'package:match_that/engine/players.dart';
 import 'package:match_that/ui/widgets/primary_button.dart';
+import 'package:match_that/screens/game/remaining_players.dart';
 import 'package:match_that/ui/widgets/score_card.dart';
+import 'package:match_that/ui/widgets/seat_badge.dart';
 import 'package:match_that/ui/widgets/secondary_button.dart';
 
 import '../../helpers/game_helpers.dart';
@@ -117,8 +120,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('7. 8 players with 12-character names fit; active card visible '
-      '(D3)', (tester) async {
+  testWidgets('6b. sudden death: tied players in two columns, across then '
+      'down, no seat badges (D3)', (tester) async {
+    final (cubit, clock) = await pumpGame(
+      tester,
+      config: timed(target: 4),
+      players: makePlayers(4),
+    );
+    await elapse(tester, clock, secs(3));
+    for (var i = 0; i < 4; i++) {
+      await tapLabel(tester, 'MATCHED'); // everyone 1 point: 4-way tie
+      await elapse(tester, clock, secs(i < 3 ? 1 : 3)); // reveal / countdown
+    }
+    expect(cubit.state.inSuddenDeath, isTrue);
+
+    Rect cell(String name) => tester.getRect(
+      find.descendant(
+        of: find.byType(RemainingPlayers),
+        matching: find.text(name),
+      ),
+    );
+    expect(cell('P2').top, cell('P1').top);
+    expect(cell('P2').left, greaterThan(cell('P1').left));
+    expect(cell('P3').left, cell('P1').left);
+    expect(cell('P3').top, greaterThan(cell('P1').bottom));
+    expect(cell('P4').top, cell('P3').top);
+    expect(
+      find.descendant(
+        of: find.byType(RemainingPlayers),
+        matching: find.byType(SeatBadge),
+      ),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('7. 8 players with 12-character names: every card on screen '
+      'at once, no scrolling (D3)', (tester) async {
     final players = [
       for (var seat = 0; seat < 8; seat++)
         Player(
@@ -128,7 +166,7 @@ void main() {
           color: PlayerColor.forSeat(seat),
         ),
     ];
-    final (cubit, clock) = await pumpGame(
+    final (_, clock) = await pumpGame(
       tester,
       config: timed(target: 10),
       players: players,
@@ -136,20 +174,26 @@ void main() {
     await elapse(tester, clock, secs(3));
     expect(tester.takeException(), isNull);
 
-    // Seven misses: P8's turn (miss limit is 16, so the trick stays).
-    for (var i = 0; i < 7; i++) {
-      await tapLabel(tester, 'MISSED'); // also lets the score row scroll
-    }
-    expect(cubit.state.currentPlayer.id, 'p8');
-
-    final card = find.descendant(
-      of: find.byType(ScoreCard),
-      matching: find.text('Long Name 08'),
-    );
     final screenWidth =
         tester.view.physicalSize.width / tester.view.devicePixelRatio;
-    expect(tester.getRect(card).left, greaterThanOrEqualTo(0));
-    expect(tester.getRect(card).right, lessThanOrEqualTo(screenWidth));
-    expect(tester.takeException(), isNull);
+    for (final player in players) {
+      final card = find.descendant(
+        of: find.byType(ScoreCard),
+        matching: find.text(player.name),
+      );
+      expect(tester.getRect(card).left, greaterThanOrEqualTo(0));
+      expect(
+        tester.getRect(card).right,
+        lessThanOrEqualTo(screenWidth),
+        reason: player.name,
+      );
+    }
+    expect(
+      find.ancestor(
+        of: find.byType(ScoreCard).first,
+        matching: find.byType(Scrollable),
+      ),
+      findsNothing,
+    );
   });
 }
