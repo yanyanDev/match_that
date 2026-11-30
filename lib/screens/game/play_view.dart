@@ -10,13 +10,13 @@ import '../../ui/widgets/player_name_tag.dart';
 import '../../ui/widgets/primary_button.dart';
 import '../../ui/widgets/secondary_button.dart';
 import 'remaining_players.dart';
-import 'score_row.dart';
+import 'score_grid.dart';
 import 'sudden_death_banner.dart';
 import 'trick_card.dart';
 
 /// A trick being attempted (Figma 04; D4), and its sudden-death variant
 /// (§7 screen 8): banner instead of the progress label, the tied players
-/// instead of the score row, no timer.
+/// instead of the score grid, no timer.
 class PlayView extends StatelessWidget {
   const PlayView({super.key, required this.state, required this.config});
 
@@ -57,7 +57,7 @@ class PlayView extends StatelessWidget {
             if (suddenDeath)
               RemainingPlayers(state: state)
             else
-              ScoreRow(
+              ScoreGrid(
                 players: state.players,
                 scores: state.scores,
                 activeSeat: player.seat,
@@ -66,7 +66,10 @@ class PlayView extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                // flex 2 : 1 — the current-turn name (never cut, D3) gets
+                // two thirds of the row; UP NEXT may end in "…".
                 Expanded(
+                  flex: 2,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -77,16 +80,24 @@ class PlayView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 16),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('UP NEXT', style: AppTextStyles.label),
-                    const SizedBox(height: 6),
-                    Text(
-                      state.upNext.name,
-                      style: AppTextStyles.body.copyWith(color: AppColors.ink),
-                    ),
-                  ],
+                // Flexible (not Expanded): only as wide as the name needs,
+                // up to its share of the row.
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('UP NEXT', style: AppTextStyles.label),
+                      const SizedBox(height: 6),
+                      Text(
+                        state.upNext.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.body.copyWith(
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

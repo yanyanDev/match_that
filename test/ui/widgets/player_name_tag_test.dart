@@ -2,6 +2,7 @@
 // D2: the current-turn name uses the player's color). Written test-first.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_that/engine/players.dart';
 import 'package:match_that/ui/app_colors.dart';
@@ -51,9 +52,7 @@ void main() {
     expect(border.top.width, 1);
   });
 
-  testWidgets('is only as wide as the name, not the whole row', (
-    tester,
-  ) async {
+  testWidgets('is only as wide as the name, not the whole row', (tester) async {
     await pumpThemed(
       tester,
       const PlayerNameTag(name: 'Al', color: PlayerColor.color1),
@@ -78,5 +77,32 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a name too wide for its space shrinks; it is never cut '
+      '(D3)', (tester) async {
+    await pumpThemed(
+      tester,
+      const Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 120,
+          child: PlayerNameTag(
+            name: 'WWWWWWWWWWWW', // 12 chars, the max (P3a)
+            color: PlayerColor.color8,
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    final name = find.text('WWWWWWWWWWWW');
+    // Laid out whole (no "…"), then scaled down to fit the 120 dp.
+    expect(
+      tester.renderObject<RenderParagraph>(name).didExceedMaxLines,
+      isFalse,
+    );
+    expect(tester.widget<Text>(name).overflow, isNot(TextOverflow.ellipsis));
+    expect(tester.getRect(name).right, lessThanOrEqualTo(16 + 120));
   });
 }

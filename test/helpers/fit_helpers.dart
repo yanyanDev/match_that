@@ -2,6 +2,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:match_that/engine/players.dart';
 
 /// Loads the app's real fonts, so text measures as it does on a phone.
 ///
@@ -44,4 +45,35 @@ void useSmallScreen(WidgetTester tester, {double textScale = 1.0}) {
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+}
+
+/// 8 players (P1 max) with 12-character names (P3a max), the D20 worst case.
+final eightPlayers = [
+  for (var seat = 0; seat < 8; seat++)
+    Player(
+      id: 'p${seat + 1}',
+      seat: seat,
+      name: 'Long Name 0${seat + 1}', // 12 characters (P3a max)
+      color: PlayerColor.forSeat(seat),
+    ),
+];
+
+/// [finder] finds exactly one widget, and it lies inside [smallScreen],
+/// below the status bar.
+void expectWithinScreen(WidgetTester tester, Finder finder, {String? reason}) {
+  final rect = tester.getRect(finder);
+  final why = reason ?? finder.describeMatch(Plurality.one);
+  expect(rect.left, greaterThanOrEqualTo(0), reason: why);
+  expect(rect.right, lessThanOrEqualTo(smallScreen.width), reason: why);
+  expect(rect.top, greaterThanOrEqualTo(statusBarHeight), reason: why);
+  expect(rect.bottom, lessThanOrEqualTo(smallScreen.height), reason: why);
+}
+
+/// Nothing overflowed, and every one of [texts] is on screen (see
+/// [expectWithinScreen]).
+void expectOnScreen(WidgetTester tester, List<String> texts) {
+  expect(tester.takeException(), isNull);
+  for (final text in texts) {
+    expectWithinScreen(tester, find.text(text), reason: text);
+  }
 }
