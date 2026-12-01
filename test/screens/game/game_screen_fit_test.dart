@@ -8,7 +8,6 @@
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:match_that/engine/trick.dart';
 import 'package:match_that/screens/game/points_stamp.dart';
 import 'package:match_that/screens/game/remaining_players.dart';
 import 'package:match_that/screens/game/trick_card.dart';
@@ -20,28 +19,6 @@ import 'package:match_that/ui/widgets/secondary_button.dart';
 import '../../helpers/fit_helpers.dart';
 import '../../helpers/game_helpers.dart';
 import '../../helpers/game_screen_helpers.dart';
-
-/// The longest name in assets/tricks.json (37 characters).
-const longestTrick = 'Nollie Front Finger Impossible Revert';
-
-/// The most points a trick in assets/tricks.json is worth: 2 digits in the
-/// points stamp (D18).
-const mostPoints = 13;
-
-/// [n] tricks, all with the longest name and the most points, so whichever
-/// is drawn is the worst case.
-List<Trick> longLibrary(int n) => [
-  for (var i = 0; i < n; i++)
-    Trick(
-      id: 't$i',
-      name: longestTrick,
-      trick: longestTrick,
-      stance: Stance.regular,
-      modifier: null,
-      points: mostPoints,
-      difficulty: Difficulty.beginner,
-    ),
-];
 
 /// The trick card, the timer and both call buttons are on screen, and the
 /// buttons are still at least 72 dp tall (D4).

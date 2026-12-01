@@ -121,9 +121,17 @@ class _NameRow extends StatelessWidget {
         for (final error in errors)
           Padding(
             padding: const EdgeInsets.only(top: 4, left: 2),
-            child: Text(
-              _errorText(error),
-              style: AppTextStyles.label.copyWith(fontSize: 11),
+            // A label stays on one line and shrinks if it must (D20): with
+            // 8 equal names the list of seats doesn't fit at 360 dp.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _errorText(error),
+                maxLines: 1,
+                softWrap: false,
+                style: AppTextStyles.label.copyWith(fontSize: 11),
+              ),
             ),
           ),
       ],
