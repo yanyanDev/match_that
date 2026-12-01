@@ -66,6 +66,27 @@ void main() {
       final over = finishedWith({'p1': 3, 'p2': 3, 'p3': 1});
       expect(resultsHeadline(over), 'P1 & P2 SHARE THE WIN!');
     });
+
+    // 4 or more winners: a count instead of the names, which appear in the
+    // standings below (D7, D20).
+    test('four-way shared win: 4 PLAYERS SHARE THE WIN!', () {
+      final (game, tied) = allTied(4);
+      final over = endGame(game, tied);
+      expect(over.winners, hasLength(4));
+      expect(resultsHeadline(over), '4 PLAYERS SHARE THE WIN!');
+    });
+
+    test('eight-way shared win: 8 PLAYERS SHARE THE WIN!', () {
+      final (game, tied) = allTied(8);
+      final over = endGame(game, tied);
+      expect(over.winners, hasLength(8));
+      expect(resultsHeadline(over), '8 PLAYERS SHARE THE WIN!');
+    });
+
+    test('four tied on points, nothing drawable: 4 PLAYERS SHARE THE WIN!', () {
+      final over = finishedWith({'p1': 3, 'p2': 3, 'p3': 3, 'p4': 3, 'p5': 1});
+      expect(resultsHeadline(over), '4 PLAYERS SHARE THE WIN!');
+    });
   });
 
   group('standings (D15)', () {

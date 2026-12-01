@@ -1,8 +1,10 @@
 // Shared helpers for tests that check fit or overflow (§7 D10, D20).
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_that/engine/players.dart';
+import 'package:match_that/engine/trick.dart';
 
 /// Loads the app's real fonts, so text measures as it does on a phone.
 ///
@@ -77,3 +79,46 @@ void expectOnScreen(WidgetTester tester, List<String> texts) {
     expectWithinScreen(tester, find.text(text), reason: text);
   }
 }
+
+/// The Text that [finder] finds is laid out on a single line: labels shrink
+/// rather than wrap (D20).
+void expectOneLine(WidgetTester tester, Finder finder, {String? reason}) {
+  // A Text draws through a RenderParagraph, which knows where every
+  // character ended up: one box per run of the text on each line, so
+  // distinct box tops = lines.
+  final paragraph = tester.renderObject<RenderParagraph>(finder);
+  final length = paragraph.text.toPlainText().length;
+  final boxes = paragraph.getBoxesForSelection(
+    TextSelection(baseOffset: 0, extentOffset: length),
+  );
+  final lines = {for (final box in boxes) box.top}.length;
+  expect(lines, 1, reason: '${reason ?? finder} is on $lines lines');
+}
+
+/// The Text that [finder] finds is shown whole: not cut with "…".
+void expectNotCut(WidgetTester tester, Finder finder, {String? reason}) {
+  final paragraph = tester.renderObject<RenderParagraph>(finder);
+  expect(paragraph.didExceedMaxLines, isFalse, reason: reason);
+}
+
+/// The longest name in assets/tricks.json (37 characters).
+const longestTrick = 'Nollie Front Finger Impossible Revert';
+
+/// The most points a trick in assets/tricks.json is worth: 2 digits in the
+/// points stamp (D18).
+const mostPoints = 13;
+
+/// [n] tricks, all with the longest name and the most points, so whichever
+/// is drawn is the worst case.
+List<Trick> longLibrary(int n) => [
+  for (var i = 0; i < n; i++)
+    Trick(
+      id: 't$i',
+      name: longestTrick,
+      trick: longestTrick,
+      stance: Stance.regular,
+      modifier: null,
+      points: mostPoints,
+      difficulty: Difficulty.beginner,
+    ),
+];

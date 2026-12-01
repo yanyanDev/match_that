@@ -9,9 +9,13 @@ import '../../engine/players.dart';
 import '../game/game_display.dart';
 
 /// The headline (D7): "ALEX WINS!", "ALEX WINS IN SUDDEN DEATH!" or
-/// "ALEX & SAM SHARE THE WIN!". Winners come from the engine (G10, S4, S7).
+/// "ALEX & SAM SHARE THE WIN!". With 4 or more winners it counts them
+/// instead, "8 PLAYERS SHARE THE WIN!", so the headline stays short on a
+/// small screen; the names are in the standings (D20). Winners come from
+/// the engine (G10, S4, S7).
 String resultsHeadline(GameState over) {
   final names = [for (final p in over.winners) p.name.toUpperCase()];
+  if (names.length >= 4) return '${names.length} PLAYERS SHARE THE WIN!';
   if (names.length >= 2) return '${joinNames(names)} SHARE THE WIN!';
   return over.endReason == GameEndReason.suddenDeathWon
       ? '${names.single} WINS IN SUDDEN DEATH!'
