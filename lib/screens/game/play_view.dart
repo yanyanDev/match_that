@@ -119,6 +119,7 @@ class PlayView extends StatelessWidget {
                     label: 'MISSED',
                     onPressed: game.missed,
                     height: 72,
+                    forgivingTap: true, // a wobbly press still counts (D4)
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -128,6 +129,7 @@ class PlayView extends StatelessWidget {
                     onPressed: game.matched,
                     height: 72,
                     showArrow: false,
+                    forgivingTap: true,
                   ),
                 ),
               ],
