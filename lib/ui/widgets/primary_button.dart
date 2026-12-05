@@ -15,6 +15,7 @@ class PrimaryButton extends StatelessWidget {
     required this.onPressed,
     this.height = 56,
     this.showArrow = true,
+    this.forgivingTap = false,
   });
 
   final String label;
@@ -29,6 +30,9 @@ class PrimaryButton extends StatelessWidget {
   /// The arrow on the right. MATCHED has none (Figma).
   final bool showArrow;
 
+  /// See [BlockButton.forgivingTap]. Only MATCHED turns it on (D4).
+  final bool forgivingTap;
+
   @override
   Widget build(BuildContext context) {
     return BlockButton(
@@ -38,6 +42,7 @@ class PrimaryButton extends StatelessWidget {
       disabledFill: AppColors.grey.withValues(alpha: 0.15),
       height: height,
       showArrow: showArrow,
+      forgivingTap: forgivingTap,
     );
   }
 }

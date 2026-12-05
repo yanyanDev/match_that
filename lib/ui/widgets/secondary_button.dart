@@ -11,6 +11,7 @@ class SecondaryButton extends StatelessWidget {
     required this.onPressed,
     this.height = 56,
     this.showArrow = false,
+    this.forgivingTap = false,
   });
 
   final String label;
@@ -24,6 +25,9 @@ class SecondaryButton extends StatelessWidget {
 
   final bool showArrow;
 
+  /// See [BlockButton.forgivingTap]. Only MISSED turns it on (D4).
+  final bool forgivingTap;
+
   @override
   Widget build(BuildContext context) {
     return BlockButton(
@@ -34,6 +38,7 @@ class SecondaryButton extends StatelessWidget {
       border: AppColors.ink,
       height: height,
       showArrow: showArrow,
+      forgivingTap: forgivingTap,
     );
   }
 }
