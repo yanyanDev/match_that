@@ -11,6 +11,7 @@ import 'package:match_that/engine/players.dart';
 import 'package:match_that/screens/game/game_screen.dart';
 import 'package:match_that/ui/app_colors.dart';
 
+import '../../helpers/fake_setup_storage.dart';
 import '../../helpers/game_helpers.dart';
 import '../../helpers/game_screen_helpers.dart';
 
@@ -88,10 +89,14 @@ void main() {
     expect(find.text('GAME COMPLETE'), findsNothing);
   });
 
-  testWidgets('3. PLAY AGAIN starts a rematch with the countdown (A2)', (
-    tester,
-  ) async {
-    final (cubit, clock) = await pumpGame(tester, config: timed(target: 1));
+  testWidgets('3. PLAY AGAIN starts a rematch with the countdown and saves '
+      'nothing (A2, M2)', (tester) async {
+    final storage = FakeSetupStorage();
+    final (cubit, clock) = await pumpGame(
+      tester,
+      config: timed(target: 1),
+      setupStorage: storage,
+    );
     await elapse(tester, clock, secs(3));
     await tapLabel(tester, 'MATCHED');
 
@@ -99,6 +104,7 @@ void main() {
     expect(cubit.state.phase, GamePhase.countdown);
     expect(cubit.state.landedCount, 0);
     expect(find.text('GET READY'), findsOneWidget);
+    expect(storage.saves, isEmpty); // same setup: nothing to save (M2)
   });
 
   testWidgets('4a. NEW GAME goes back to the page below: Setup (D14)', (

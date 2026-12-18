@@ -1,5 +1,5 @@
 // Spec §10 step 8c — Setup screen smoke tests (§7 D8, D10, D14; §4c A4;
-// §6 P1). Written test-first.
+// §6 P1). Step 10 adds saving on START GAME (§4e M2). Written test-first.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,11 +13,20 @@ import 'package:match_that/screens/setup_screen.dart';
 import 'package:match_that/ui/widgets/option_box.dart';
 import 'package:match_that/ui/widgets/primary_button.dart';
 
+import '../helpers/fake_setup_storage.dart';
 import '../helpers/game_helpers.dart';
 import '../helpers/setup_screen_helpers.dart';
 
-Future<SetupCubit> pumpSetup(WidgetTester tester, {SetupCubit? cubit}) =>
-    pumpWithSetup(tester, SetupScreen(library: equalLibrary(6)), cubit: cubit);
+Future<SetupCubit> pumpSetup(
+  WidgetTester tester, {
+  SetupCubit? cubit,
+  FakeSetupStorage? storage,
+}) => pumpWithSetup(
+  tester,
+  SetupScreen(library: equalLibrary(6)),
+  cubit: cubit,
+  storage: storage,
+);
 
 OptionBox option(WidgetTester tester, String title) =>
     tester.widget(find.widgetWithText(OptionBox, title));
@@ -125,12 +134,19 @@ void main() {
     expect(find.byType(HowToPlayScreen), findsOneWidget);
   });
 
-  testWidgets('6. START GAME opens the Game screen with these players (D14)', (
-    tester,
-  ) async {
+  testWidgets('6. START GAME opens the Game screen with these players and '
+      'saves the setup (D14, M2)', (tester) async {
+    final storage = FakeSetupStorage();
     await pumpSetup(
       tester,
-      cubit: SetupCubit(SetupState(names: ['Alex', 'Sam'])),
+      cubit: SetupCubit(
+        SetupState(
+          names: ['Alex', 'Sam'],
+          length: GameLength.full,
+          difficulty: Difficulty.advanced,
+        ),
+      ),
+      storage: storage,
     );
 
     await tester.ensureVisible(find.text('START GAME'));
@@ -147,6 +163,12 @@ void main() {
       find.text('Alex').evaluate().length + find.text('Sam').evaluate().length,
       1,
     );
+
+    // Saved once, exactly this setup (M2).
+    expect(storage.saves, hasLength(1));
+    expect(storage.saves.single.names, ['Alex', 'Sam']);
+    expect(storage.saves.single.length, GameLength.full);
+    expect(storage.saves.single.difficulty, Difficulty.advanced);
 
     // Remove everything: the game's BlocProvider closes its Cubit, which
     // stops the real clock. A test must not end with a timer running.
@@ -174,4 +196,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('8. changing the setup without starting saves nothing (M2)', (
+    tester,
+  ) async {
+    final storage = FakeSetupStorage();
+    await pumpSetup(tester, storage: storage);
+
+    await tapVisible(tester, find.byTooltip('Add player'));
+    await tapVisible(tester, find.text('FULL GAME'));
+    await tapVisible(tester, find.text('Advanced'));
+    await tester.binding.handlePopRoute(); // Back to the page below
+    await tester.pumpAndSettle();
+
+    expect(find.text(belowPage), findsOneWidget);
+    expect(storage.saves, isEmpty);
+  });
 }

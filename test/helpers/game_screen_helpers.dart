@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_that/cubits/game_cubit.dart';
+import 'package:match_that/cubits/setup_storage.dart';
 import 'package:match_that/engine/game_config.dart';
 import 'package:match_that/engine/players.dart';
 import 'package:match_that/engine/trick.dart';
@@ -13,6 +14,7 @@ import 'package:match_that/ui/app_theme.dart';
 
 import 'fake_clock.dart';
 import 'fake_random.dart';
+import 'fake_setup_storage.dart';
 import 'fake_wakelock.dart';
 import 'game_helpers.dart';
 
@@ -29,13 +31,15 @@ const belowGame = 'PAGE BELOW THE GAME';
 /// Returns the Cubit (to check what a tap did) and the clock (to move time).
 ///
 /// A [FakeWakelock] is provided above MaterialApp, where the app provides the
-/// real one (L4). Pass your own [wakelock] to check what the screen did.
+/// real one (L4). Pass your own [wakelock] to check what the screen did,
+/// and your own [setupStorage] to check that nothing here saves (M2).
 Future<(GameCubit, FakeClock)> pumpGame(
   WidgetTester tester, {
   GameConfig? config,
   List<Player>? players,
   List<Trick>? library,
   ScreenWakelock? wakelock,
+  FakeSetupStorage? setupStorage,
 }) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.625;
@@ -54,8 +58,15 @@ Future<(GameCubit, FakeClock)> pumpGame(
   final navigator = GlobalKey<NavigatorState>();
   await tester.pumpWidget(
     // RepositoryProvider: like BlocProvider, but for any plain object.
-    RepositoryProvider<ScreenWakelock>.value(
-      value: wakelock ?? FakeWakelock(),
+    MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<ScreenWakelock>.value(
+          value: wakelock ?? FakeWakelock(),
+        ),
+        RepositoryProvider<SetupStorage>.value(
+          value: setupStorage ?? FakeSetupStorage(),
+        ),
+      ],
       child: MaterialApp(
         navigatorKey: navigator,
         theme: buildAppTheme(),

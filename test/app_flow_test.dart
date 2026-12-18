@@ -1,4 +1,5 @@
 // Spec §10 step 8c — navigation through the real app (§7 D6, D14).
+// Step 10 adds starting from a saved setup and saving it (§4e M2, M3).
 // Written test-first.
 //
 // Pumps MyApp itself, so the SetupCubit is the one MyApp provides above
@@ -8,18 +9,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_that/cubits/game_cubit.dart';
+import 'package:match_that/cubits/setup_cubit.dart';
 import 'package:match_that/cubits/trick_library_loader.dart';
+import 'package:match_that/engine/game_config.dart';
+import 'package:match_that/engine/trick.dart';
 import 'package:match_that/main.dart';
 import 'package:match_that/screens/home_screen.dart';
 import 'package:match_that/screens/game/game_screen.dart';
 import 'package:match_that/screens/names_screen.dart';
 import 'package:match_that/screens/setup_screen.dart';
+import 'package:match_that/ui/widgets/option_box.dart';
 
+import 'helpers/fake_setup_storage.dart';
 import 'helpers/fake_wakelock.dart';
 import 'helpers/game_helpers.dart';
 
-/// Pumps the real app with a [FakeWakelock] in place of the plugin (L4).
-Future<void> pumpApp(WidgetTester tester, {FakeWakelock? wakelock}) async {
+/// Pumps the real app with a [FakeWakelock] and a [FakeSetupStorage] in
+/// place of the plugins (L4, M6). [initialSetup] is what main() would have
+/// loaded at app start (M3).
+Future<void> pumpApp(
+  WidgetTester tester, {
+  FakeWakelock? wakelock,
+  FakeSetupStorage? storage,
+  SetupState? initialSetup,
+}) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
@@ -27,6 +40,8 @@ Future<void> pumpApp(WidgetTester tester, {FakeWakelock? wakelock}) async {
     MyApp(
       library: TrickLibraryLoaded(equalLibrary(6)),
       wakelock: wakelock ?? FakeWakelock(),
+      setupStorage: storage ?? FakeSetupStorage(),
+      initialSetup: initialSetup,
     ),
   );
 }
@@ -101,9 +116,10 @@ void main() {
   });
 
   testWidgets('New game in the pause menu: back to Setup with the setup kept, '
-      'wakelock released (D17, D14, L3)', (tester) async {
+      'wakelock released, saved only once (D17, D14, L3, M2)', (tester) async {
     final wakelock = FakeWakelock();
-    await pumpApp(tester, wakelock: wakelock);
+    final storage = FakeSetupStorage();
+    await pumpApp(tester, wakelock: wakelock, storage: storage);
     await tapStart(tester);
     await tester.tap(find.byTooltip('Add player'));
     await tester.pumpAndSettle();
@@ -125,5 +141,30 @@ void main() {
     expect(wakelock.enabled, isFalse);
     expect(wakelock.disables, 1);
     expect(game.isClosed, isTrue);
+    // START GAME saved it; leaving the game doesn't save again (M2).
+    expect(storage.saves, hasLength(1));
+    expect(storage.saves.single.playerCount, 3);
+  });
+
+  testWidgets('Setup starts from the setup loaded at app start (M3, A4)', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      initialSetup: SetupState(
+        names: ['Alex', 'Sam', 'Kim'],
+        length: GameLength.full,
+        difficulty: Difficulty.intermediate,
+      ),
+    );
+    await tapStart(tester);
+
+    expect(find.text('3'), findsOneWidget);
+    OptionBox option(String title) =>
+        tester.widget(find.widgetWithText(OptionBox, title));
+    expect(option('FULL GAME').selected, isTrue);
+    expect(option('Intermediate').selected, isTrue);
+    final setup = tester.element(find.byType(SetupScreen)).read<SetupCubit>();
+    expect(setup.state.names, ['Alex', 'Sam', 'Kim']);
   });
 }
