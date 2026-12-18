@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../cubits/game_cubit.dart';
 import '../cubits/setup_cubit.dart';
+import '../cubits/setup_storage.dart';
 import '../engine/game_config.dart';
 import '../engine/trick.dart';
 import '../ui/app_colors.dart';
@@ -199,7 +202,13 @@ class SetupScreen extends StatelessWidget {
     );
   }
 
-  /// Opens the Game screen with a new GameCubit for this setup (D14).
+  /// Saves this setup for the next launch (M2) and opens the Game screen
+  /// with a new GameCubit for it (D14).
+  ///
+  /// This is the only place the setup is saved: Play again and New game
+  /// never come through here, and an abandoned edit isn't saved (M2).
+  /// `unawaited` says on purpose that the game doesn't wait for the save; a
+  /// failed save is ignored (M5).
   ///
   /// The GameCubit belongs to the Game page: BlocProvider(create:) makes it
   /// there and closes it when the page is popped (New game), which stops the
@@ -207,6 +216,7 @@ class SetupScreen extends StatelessWidget {
   void _startGame(BuildContext context, SetupState state) {
     final players = state.players!;
     final config = state.config;
+    unawaited(context.read<SetupStorage>().save(state));
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BlocProvider(

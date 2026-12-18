@@ -84,7 +84,7 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 | A1 | **Clock:** the `GameCubit` owns the real clock: `Timer.periodic` every **100 ms** plus a `Stopwatch`, passing the **actually elapsed** time to `tick` (G3), not an assumed 100 ms. The clock is **injectable**, so tests drive time without real waiting. It only runs while time matters: not while paused, in `gameOver`, or during a sudden-death attempt (no timer, S3). When the clock stops (pause, game over, sudden-death attempt), the up to 100 ms since the last tick isn't counted. |
 | A2 | **GameCubit:** one per game, created by Start game with the settings, players and trick library. Its state is the engine's `GameState`. Its methods map 1:1 to the engine: `matched`, `missed`, `pause`, `resume`, `undo`, `endGame`, plus `rematch` (same settings and players, new game, random first player again — P4), which works **only from `gameOver`** (ignored otherwise). Closing it stops the clock. `Random` is injected (production: `Random()`). |
 | A3 | **Trick library loading:** `assets/tricks.json` is loaded **once at app start** and parsed with `parseTricks`. Any parse error is a bug in the data: show an error screen rather than a broken game. The loader is injectable so tests use a JSON string. |
-| A4 | **SetupCubit:** holds player count (stepper, limits from `GameMode.turnBased` in v1), length, difficulty, raw names, and per-seat name errors from `buildPlayers`. **Start game** is only possible when the names are valid. Defaults: **2 players, Quickplay, Beginner**. Lowering the count drops the last seat; raising it adds a blank seat and keeps existing names. Designed so step 10 can start it from a saved setup. |
+| A4 | **SetupCubit:** holds player count (stepper, limits from `GameMode.turnBased` in v1), length, difficulty, raw names, and per-seat name errors from `buildPlayers`. **Start game** is only possible when the names are valid. Defaults: **2 players, Quickplay, Beginner**. Lowering the count drops the last seat; raising it adds a blank seat and keeps existing names. At app start it begins from the **saved setup** if there is one (§4e). |
 | A5 | **Debug screen (throwaway):** plain buttons (Matched, Missed, Pause, Resume, Undo, End game, Rematch) and a text readout (phase, time left rounded **up** to whole seconds, current player, up next, trick and points, scores, last outcome, sudden-death info). Reachable from Home. **Deleted in step 8.** Not unit-tested. |
 | A6 | **Tests:** both Cubits are tested with `bloc_test` and a fake clock. The engine stays pure Dart; only `lib/cubits/` and `lib/screens/` import Flutter. |
 
@@ -96,6 +96,17 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 | L2 | Returning to the app **does not resume automatically**: the pause menu is showing, and Resume runs the countdown (U2). Already paused, in `gameOver`, or with no game open → nothing happens. |
 | L3 | **Screen kept awake** while the **Game page is open** (countdown, play, reveal, pause menu, sudden death, Results). Leaving the Game page releases it; Home, Setup and Names sleep normally. |
 | L4 | The lifecycle listener and the wakelock live in the **UI layer** (Game page). The wakelock is behind a small injectable interface so widget tests can check it without the real plugin; the lifecycle listener is Flutter's own `AppLifecycleListener`, which widget tests drive with simulated lifecycle states. The engine and Cubits stay unchanged except calling `pause()`. |
+
+## 4e. Remember the last setup (step 10)
+
+| # | Rule |
+|---|------|
+| M1 | **What's saved:** mode, length, difficulty and the **names as typed**, one per seat (blank names stay blank; the player count is the number of names). **Colors are not saved:** they follow the seat (P3b). Stored on the device with `shared_preferences` as **one JSON value** under the key `last_setup`, with a format version (`"version": 1`). |
+| M2 | **When:** saved when **Start game** starts a game, so only setups that were played are kept and the names are always valid. Nothing else saves: Play again uses the same setup, and a setup edited and then abandoned isn't saved (it's still kept for the session, D14). |
+| M3 | **Loading:** once at **app start**, before the first screen, next to the trick library (A3). The `SetupCubit` starts from it (A4). No saved setup (first launch) → the defaults (A4). |
+| M4 | **Unreadable parts fall back one by one** (only likely after an update changes the rules): an unknown mode, length or difficulty → that default; names that aren't a list of text, a count outside the mode's limits (P1), or a name over 12 characters → **2 blank names**. A value that isn't JSON, or has a missing or unknown version → all defaults. Loaded names go through the usual checks (A4). Loading never crashes. |
+| M5 | **Storage errors never block play:** a failed save is ignored; a failed load gives the defaults. |
+| M6 | **Testing:** the storage is behind a small **injectable interface** (like the wakelock, L4), so Cubit and widget tests use an in-memory fake. Turning a setup into JSON and back is a **pure function** with its own unit tests (every M4 fallback). On web, `shared_preferences` uses the browser's local storage, so step 11 needs nothing extra. |
 
 ## 5. Trick library
 
@@ -157,7 +168,7 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 | D3 | **Score grid, no scrolling** (replaces the scrolling row; playtest 1, tracker #3): **2 columns** for 2–4 players, **4 columns × 2 rows** for 5–8. The active **score card** fills with the player's color (D2). Each score card has a **seat badge**: the seat digit ("1", not "01"); inactive = the player's color with a black border, active = black with a cream digit (the palette pass, tracker #8, may restyle it). Long names are cut off with an ellipsis in the **4-column grid**; the **full name always shows** in the current-turn line, shrinking to fit if needed. **Sudden death** keeps its remaining-players list (§7, item 8) without badges, laid out as a **compact two-column list** like D19. In every grid and two-column list, **seat order runs across**, then down, and **names may be cut with an ellipsis**. The Game screen's **UP NEXT** name may be cut with an ellipsis too. |
 | D4 | **Game screen:** progress label "LANDED n/10" (R8); trick card with difficulty, points, **name only** (T5) — see D18 for how points and difficulty look — time left rounded **up** (G3) and a progress bar; **Missed** and **Matched** at least **72 dp** tall with a **16 dp** gap; Pause top-right. **Missed** and **Matched** appear only while attempting; countdown and reveal are full-screen views without them. A call counts if the finger is released anywhere on the button it pressed, even after moving (tracker #22). It rebuilds the timer only when the shown second or bar changes (`buildWhen`), not on every 100 ms tick. |
 | D5 | Screens not in the Figma — **trick reveal, pause menu, sudden-death banner, tie / shared-win results, library error** — are designed by Claude Code in the Figma's style (cream background, black ink, lime accent, Anton / IBM Plex Mono / Inter, square-cornered outlined boxes) and reviewed on the emulator. |
-| D6 | **Navigation:** Flutter's plain `Navigator` (push/pop), no router package. Flow: Home → Setup → Names → Game (countdown, reveal, pause menu and sudden death happen **inside** the game screen) → Results. Play again = `rematch` on the same Cubit; New game → back to Setup with the setup kept for this session (saving it across launches is step 10). |
+| D6 | **Navigation:** Flutter's plain `Navigator` (push/pop), no router package. Flow: Home → Setup → Names → Game (countdown, reveal, pause menu and sudden death happen **inside** the game screen) → Results. Play again = `rematch` on the same Cubit; New game → back to Setup with the setup kept for this session (and saved across launches, §4e). |
 | D7 | **Results:** headline names the winner ("ALEX WINS!", "ALEX WINS IN SUDDEN DEATH!", or "ALEX & SAM SHARE THE WIN!"; with **4 or more** winners the headline is "**N PLAYERS SHARE THE WIN!**" (N = the number of winners) and the names appear in the standings below, D20); standings sorted by score; **Play again**, **New game**, and **Undo last call** only when `canUndo` (U3, S8). |
 | D8 | **Setup cleanup for v1:** remove the ☰ menu and the "your own boards" helper text (Rush only). **How to play** opens a simple text screen with the Default-mode rules in plain words. |
 | D9 | **Debug screen** (A5) is deleted once Setup can start a real game. |
@@ -176,7 +187,7 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 
 ## 8. Persistence, platforms, tech, testing
 
-- **Persistence:** remember the **last setup** (players, colors, mode, difficulty, length) via `shared_preferences`. No mid-game saves in v1, but engine state is plain data objects so it's possible later.
+- **Persistence:** remember the **last setup** (mode, length, difficulty, names; colors follow the seat) via `shared_preferences` (§4e). No mid-game saves in v1, but engine state is plain data objects so it's possible later.
 - **Platforms:** Android first (emulator), plus a **Flutter web build** hosted for a resume demo link. Android + iOS store releases later (iOS needs a Mac or cloud macOS CI).
 - **State management:** **Cubit** (`flutter_bloc`).
 - **Architecture:** game engine in **pure Dart, no Flutter imports**. Cubit is the thin layer between engine and widgets. Shared across modes: trick library, bags, scoring, players, undo. Mode-specific: turn/timer rules.
@@ -224,6 +235,6 @@ Each step is small, testable, and ends with a commit.
    - 8c. Setup and Names wired to `SetupCubit`; Home → Setup → Names → Game; delete the debug screen (D9).
    - 8d. Results (D7) and How to play (D8).
 9. **Lifecycle (§4d, L1–L4):** auto-pause when hidden, wakelock while the Game page is open. ✅
-10. **Persist last setup.**
+10. **Persist last setup** (§4e, M1–M6).
 11. **Web build + hosting** (e.g. GitHub Pages) → resume link.
 12. **Rush mode** — grill its details first.
