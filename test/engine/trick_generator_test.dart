@@ -523,5 +523,24 @@ void main() {
         expect(t.modifier, Modifier.bsRevert, reason: t.id);
       }
     });
+
+    test('30. common names for the 180 flips; stances keep the prefix (T6a)',
+        () {
+      final names = namesById(library.tricks);
+      for (final (trick, common) in [
+        ('kickflip', 'Flip'),
+        ('heelflip', 'Heel'),
+        ('double_flip', 'Double Flip'),
+        ('double_heel', 'Double Heel'),
+      ]) {
+        expect(names['regular_${trick}_fs180'], 'Frontside $common');
+        expect(names['regular_${trick}_bs180'], 'Backside $common');
+        expect(names['nollie_${trick}_fs180'], 'Nollie Frontside $common');
+        expect(names['switch_${trick}_bs180'], 'Switch Backside $common');
+        expect(names['fakie_${trick}_fs180'], 'Fakie Frontside $common');
+        // A custom name with a stance still wins.
+        expect(names['fakie_${trick}_bs180'], 'Halfcab $common');
+      }
+    });
   });
 }

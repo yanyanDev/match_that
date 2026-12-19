@@ -36,21 +36,29 @@
     { "id": "fs_biggerspin", "name": "FS Biggerspin", "points": 7, "modifiers": [] },
     { "id": "kickflip", "name": "Kickflip", "points": 2, "modifiers": ["fs180", "bs180", "bs360", "fs360"],
       "customNames": [
+        { "modifier": "fs180", "name": "Frontside Flip" },
+        { "modifier": "bs180", "name": "Backside Flip" },
         { "stance": "fakie", "modifier": "bs180", "name": "Halfcab Flip" },
         { "stance": "fakie", "modifier": "bs360", "name": "Full Cab Flip" }
       ] },
     { "id": "double_flip", "name": "Double Flip", "points": 4, "modifiers": ["fs180", "bs180", "bs360", "fs360"],
       "customNames": [
+        { "modifier": "fs180", "name": "Frontside Double Flip" },
+        { "modifier": "bs180", "name": "Backside Double Flip" },
         { "stance": "fakie", "modifier": "bs180", "name": "Halfcab Double Flip" },
         { "stance": "fakie", "modifier": "bs360", "name": "Full Cab Double Flip" }
       ] },
     { "id": "heelflip", "name": "Heelflip", "points": 2, "modifiers": ["fs180", "bs180", "bs360", "fs360"],
       "customNames": [
+        { "modifier": "fs180", "name": "Frontside Heel" },
+        { "modifier": "bs180", "name": "Backside Heel" },
         { "stance": "fakie", "modifier": "bs180", "name": "Halfcab Heel" },
         { "stance": "fakie", "modifier": "bs360", "name": "Full Cab Heel" }
       ] },
     { "id": "double_heel", "name": "Double Heel", "points": 4, "modifiers": ["fs180", "bs180", "bs360", "fs360"],
       "customNames": [
+        { "modifier": "fs180", "name": "Frontside Double Heel" },
+        { "modifier": "bs180", "name": "Backside Double Heel" },
         { "stance": "fakie", "modifier": "bs180", "name": "Halfcab Double Heel" },
         { "stance": "fakie", "modifier": "bs360", "name": "Full Cab Double Heel" }
       ] },
