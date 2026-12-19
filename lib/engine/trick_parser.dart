@@ -226,12 +226,39 @@ Trick? _parseEntry(
     }
   }
 
+  // Optional (T8b): missing or null means a normal trick.
+  var weight = 1.0;
+  var weightOk = true;
+  final rawWeight = raw['weight'];
+  if (rawWeight != null) {
+    if (rawWeight is num && Trick.isValidWeight(rawWeight)) {
+      weight = rawWeight.toDouble();
+    } else {
+      problem('"weight" must be a positive multiple of 0.5');
+      weightOk = false;
+    }
+  }
+
+  // Optional (T8c): missing or null means "in every game".
+  Difficulty? minGame;
+  var minGameOk = true;
+  final rawMinGame = raw['minGame'];
+  if (rawMinGame != null) {
+    if (rawMinGame is String) minGame = Difficulty.fromJson(rawMinGame);
+    if (minGame == null) {
+      problem('"minGame" must be a difficulty, got "$rawMinGame"');
+      minGameOk = false;
+    }
+  }
+
   if (id == null ||
       name == null ||
       trick == null ||
       stance == null ||
       !modifierOk ||
-      points == null) {
+      points == null ||
+      !weightOk ||
+      !minGameOk) {
     return null;
   }
 
@@ -243,5 +270,7 @@ Trick? _parseEntry(
     modifier: modifier,
     points: points,
     difficulty: thresholds.difficultyFor(points),
+    weight: weight,
+    minGame: minGame,
   );
 }

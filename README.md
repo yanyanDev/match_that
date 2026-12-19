@@ -42,14 +42,14 @@ data/
 tool/
   generate_tricks.dart  # expands the rules into the flat trick library
 assets/
-  tricks.json        # generated: 324 tricks, read by the app
+  tricks.json        # generated: 412 tricks, read by the app
 docs/
   SPEC.md            # the full game spec, every rule with its reason
 ```
 
 ### Tricks as data
 
-The trick library isn't written by hand. `data/trick_rules.json` describes base tricks, stances (Regular, Fakie, Nollie, Switch), rotations and reverts, which combinations are allowed, and custom names (for example, Fakie + BS180 Kickflip = *Halfcab Flip*). `tool/generate_tricks.dart` expands these into **324 tricks**, each with its points and difficulty tier.
+The trick library isn't written by hand. `data/trick_rules.json` describes base tricks, stances (Regular, Fakie, Nollie, Switch), rotations and reverts, which combinations are allowed, and custom names (for example, Fakie + BS180 Kickflip = *Halfcab Flip*). `tool/generate_tricks.dart` expands these into **412 tricks**, each with its points and difficulty tier.
 
 Because of this, **rebalancing the game is a data change, not a code change.** Edit the rules and regenerate. A golden test makes sure the committed `assets/tricks.json` always matches the generator's output.
 

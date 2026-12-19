@@ -1,5 +1,5 @@
 /// Expands `data/trick_rules.json` into the flat `assets/tricks.json` format
-/// (spec T1, T3, T6a). Pure Dart — no Flutter imports.
+/// (spec T1, T3, T6a, T6b, T8b). Pure Dart — no Flutter imports.
 ///
 /// Unlike the app-side parser, the generator is a developer tool: any problem
 /// in the rules throws a [TrickRulesException], so a broken rules file can
@@ -75,6 +75,10 @@ TrickLibrary generateTricks(String rulesSource) {
     modifiers[def.id] = def;
   }
 
+  final weights = _Weights.parse(root['weights']);
+  final combinations = _combinations(root['combinations']);
+  final usedCombinations = <_Combination>{};
+
   final tricks = <Trick>[];
   final seenIds = <String>{};
   final seenNames = <String>{};
@@ -87,6 +91,9 @@ TrickLibrary generateTricks(String rulesSource) {
       stances,
       modifiers,
       thresholds,
+      weights,
+      combinations,
+      usedCombinations,
     );
     for (final trick in expanded) {
       if (!seenIds.add(trick.id)) {
@@ -101,12 +108,20 @@ TrickLibrary generateTricks(String rulesSource) {
     tricks.addAll(expanded);
   }
 
+  for (final combination in combinations.values) {
+    if (!usedCombinations.contains(combination)) {
+      throw TrickRulesException(
+        '${combination.where}: ${combination.key} matches no generated trick',
+      );
+    }
+  }
+
   return TrickLibrary(thresholds: thresholds, tricks: tricks);
 }
 
 /// Encodes [library] in the exact `assets/tricks.json` format: 2-space
-/// indent, LF line endings, no trailing newline, `modifier` omitted when
-/// there is none.
+/// indent, LF line endings, no trailing newline, `modifier` and `minGame`
+/// omitted when there is none.
 String encodeTricksJson(TrickLibrary library) {
   return const JsonEncoder.withIndent('  ').convert({
     'version': supportedTricksVersion,
@@ -123,6 +138,9 @@ String encodeTricksJson(TrickLibrary library) {
           'stance': trick.stance.json,
           if (trick.modifier != null) 'modifier': trick.modifier!.name,
           'points': trick.points,
+          // 1 and 2 rather than 1.0 and 2.0.
+          'weight': trick.weight % 1 == 0 ? trick.weight.toInt() : trick.weight,
+          if (trick.minGame != null) 'minGame': trick.minGame!.name,
         },
     ],
   });
@@ -138,6 +156,9 @@ List<Trick> _expandTrick(
   Map<String, _StanceDef> stances,
   Map<String, _ModifierDef> modifiers,
   DifficultyThresholds thresholds,
+  _Weights weights,
+  Map<_CombinationKey, _Combination> combinations,
+  Set<_Combination> usedCombinations,
 ) {
   final map = _map(raw, where);
   final id = _string(map, 'id', where);
@@ -175,16 +196,43 @@ List<Trick> _expandTrick(
       null,
       ...trickModifiers.where((m) => m.stances.contains(stance.id)),
     ]) {
-      final points = basePoints + stance.points + (modifier?.points ?? 0);
+      final trickId = [
+        stance.id,
+        id,
+        if (modifier != null) modifier.id,
+      ].join('_');
+
+      final combination =
+          combinations[(trick: id, stance: stance.id, modifier: modifier?.id)];
+      if (combination != null) usedCombinations.add(combination);
+
+      // An entry's points replace the formula (T3, T6b).
+      final points =
+          combination?.points ??
+          basePoints + stance.points + (modifier?.points ?? 0);
+
+      final weight = weights.weightOf(
+        classic: combination?.classic ?? false,
+        revert: modifier?.type == 'revert',
+      );
+      if (!Trick.isValidWeight(weight)) {
+        throw TrickRulesException(
+          '$where: $trickId would get weight $weight, '
+          'which is not a multiple of 0.5',
+        );
+      }
+
       result.add(
         Trick(
-          id: [stance.id, id, if (modifier != null) modifier.id].join('_'),
+          id: trickId,
           name: _name(name, stance, modifier, customNames, usedCustomNames),
           trick: id,
           stance: stance.stance,
           modifier: modifier?.modifier,
           points: points,
           difficulty: thresholds.difficultyFor(points),
+          weight: weight,
+          minGame: combination?.minGame,
         ),
       );
     }
@@ -368,6 +416,115 @@ class _CustomName {
       where,
     );
   }
+}
+
+/// The tuning factors a trick's draw weight is made of (T8b).
+class _Weights {
+  const _Weights({required this.classic, required this.revert});
+
+  final double classic;
+
+  /// For each revert direction.
+  final double revert;
+
+  double weightOf({required bool classic, required bool revert}) =>
+      (classic ? this.classic : 1) * (revert ? this.revert : 1);
+
+  static _Weights parse(Object? raw) {
+    final map = _map(raw, '"weights"');
+    double factor(String key) {
+      final value = map[key];
+      if (value is! num || value <= 0) {
+        throw TrickRulesException('weights: "$key" must be a number above 0');
+      }
+      return value.toDouble();
+    }
+
+    return _Weights(classic: factor('classic'), revert: factor('revert'));
+  }
+}
+
+/// Names one generated trick: base trick, stance and modifier ids (`null` =
+/// the trick without a modifier). A record, so equal keys match in a Map.
+typedef _CombinationKey = ({String trick, String stance, String? modifier});
+
+/// One combination entry (T6b): what is special about a single trick.
+class _Combination {
+  const _Combination({
+    required this.key,
+    required this.points,
+    required this.minGame,
+    required this.classic,
+    required this.where,
+  });
+
+  final _CombinationKey key;
+
+  /// Replaces the points formula; `null` keeps it.
+  final int? points;
+  final Difficulty? minGame;
+  final bool classic;
+
+  /// Location in the rules file, for error messages.
+  final String where;
+
+  static const _settings = {'points', 'minGame', 'classic'};
+  static const _keys = {'trick', 'stance', 'modifier', ..._settings};
+
+  /// Unknown ids aren't checked here: they match no generated trick, which
+  /// [generateTricks] rejects.
+  static _Combination parse(Object? raw, String where) {
+    final map = _map(raw, where);
+    for (final key in map.keys) {
+      if (!_keys.contains(key)) {
+        throw TrickRulesException('$where: unknown key "$key"');
+      }
+    }
+    if (!map.keys.any(_settings.contains)) {
+      throw TrickRulesException(
+        '$where: sets nothing (needs ${_settings.join(', ')})',
+      );
+    }
+    if (map.containsKey('classic') && map['classic'] != true) {
+      throw TrickRulesException('$where: "classic" must be true or left out');
+    }
+    return _Combination(
+      key: (
+        trick: _string(map, 'trick', where),
+        stance: _string(map, 'stance', where),
+        modifier: map.containsKey('modifier')
+            ? _string(map, 'modifier', where)
+            : null,
+      ),
+      points: map.containsKey('points')
+          ? _int(map, 'points', where, min: 1)
+          : null,
+      minGame: map.containsKey('minGame')
+          ? Difficulty.fromJson(_string(map, 'minGame', where)) ??
+                (throw TrickRulesException(
+                  '$where: unknown minGame "${map['minGame']}"',
+                ))
+          : null,
+      classic: map.containsKey('classic'),
+      where: where,
+    );
+  }
+}
+
+/// The combination entries by the trick they name. No list means no entries.
+Map<_CombinationKey, _Combination> _combinations(Object? raw) {
+  final result = <_CombinationKey, _Combination>{};
+  if (raw == null) return result;
+  for (final (i, entry) in _list(raw, '"combinations"').indexed) {
+    final combination = _Combination.parse(entry, 'combinations[$i]');
+    if (result.containsKey(combination.key)) {
+      throw TrickRulesException(
+        '${combination.where}: second entry for ${combination.key}',
+      );
+    }
+    result[combination.key] = combination;
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------
