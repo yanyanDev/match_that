@@ -114,15 +114,16 @@ Duration ms(int n) => Duration(milliseconds: n);
 Duration secs(int n) => Duration(seconds: n);
 
 /// A config with real phase lengths: by default 3 s countdown, 1 s reveal,
-/// 60 s per trick.
+/// 60 s per trick, beginner tricks only.
 GameConfig timed({
   int target = 10,
   Duration countdown = const Duration(seconds: 3),
   Duration reveal = const Duration(seconds: 1),
   Duration trickTime = GameConfig.minTrickTime,
+  DrawWeights? weights,
 }) => GameConfig(
   target: target,
-  weights: onlyBeginner,
+  weights: weights ?? onlyBeginner,
   countdown: countdown,
   reveal: reveal,
   trickTime: trickTime,

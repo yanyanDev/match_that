@@ -13,9 +13,10 @@ import 'game_display.dart';
 import 'points_stamp.dart';
 import 'trick_card_fit.dart';
 
-/// The trick being attempted (Figma 04, D18): the difficulty meter on top,
-/// the name only (T5), then the timer with the points stamp at its right.
-/// Sudden death has no timer (S3) and no points (S5).
+/// The trick being attempted (Figma 04, D18): the difficulty meter on top
+/// with the stance label at its right (D21), the name only (T5), then the
+/// timer with the points stamp at its right. Sudden death has no timer (S3)
+/// and no points (S5), but keeps the stance.
 ///
 /// No tint by difficulty (D18): the card is only an ink outline.
 ///
@@ -65,7 +66,8 @@ class TrickCard extends StatelessWidget {
             direction: Directionality.of(context),
             maxWidth: constraints.maxWidth,
           );
-          // The meter's row is as tall as its bars or its label.
+          final stance = stanceLabel(trick.stance);
+          // The meter is as tall as its bars or its label.
           final header = max(
             DifficultyMeter.barHeight,
             measure.height(
@@ -73,6 +75,21 @@ class TrickCard extends StatelessWidget {
               DifficultyMeter.labelStyle,
             ),
           );
+          // The stance label's text is bigger than the level name, so it makes
+          // the row taller than the meter. That extra height comes out of the
+          // empty gap below, so the name starts at the same place and neither
+          // it nor the timer shrinks for the label (D21).
+          final headerRow = max(
+            header,
+            measure.baselineRowHeight([
+              (
+                DifficultyMeter.nameOf(trick.difficulty),
+                DifficultyMeter.labelStyle,
+              ),
+              (stance, AppTextStyles.label),
+            ]),
+          );
+          final gap = max(0.0, _headerGap - (headerRow - header));
           // The stamp shares the bottom row, so that row is as tall as the
           // taller of the two. PointsStamp keeps itself the shorter one;
           // the max() is a guard in case a restyle changes that.
@@ -116,8 +133,26 @@ class TrickCard extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DifficultyMeter(difficulty: trick.difficulty),
-              const SizedBox(height: _headerGap),
+              // Aligned on the text baseline, so the level name and the
+              // bigger stance label read as one line.
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  DifficultyMeter(difficulty: trick.difficulty),
+                  const SizedBox(width: 12),
+                  // The rest of the row; the label shrinks if that's too
+                  // narrow, and never wraps (D20).
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(stance, style: AppTextStyles.label),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: gap),
               Text(
                 trick.name,
                 style: AppTextStyles.headline.copyWith(fontSize: sizes.name),
