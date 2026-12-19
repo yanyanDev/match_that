@@ -31,10 +31,12 @@ const List<Map<String, Object?>> defaultModifiers = [
   {'id': 'bs180', 'type': 'rotation', 'name': 'Backside 180', 'points': 1, 'stances': allStances},
   {'id': 'bs360', 'type': 'rotation', 'name': 'Backside 360', 'points': 3, 'stances': ['regular', 'fakie', 'nollie']},
   {'id': 'fs360', 'type': 'rotation', 'name': 'Frontside 360', 'points': 3, 'stances': ['switch']},
-  {'id': 'revert', 'type': 'revert', 'name': 'Revert', 'points': 1, 'stances': allStances},
+  {'id': 'fsRevert', 'type': 'revert', 'name': 'FS Revert', 'points': 1, 'stances': allStances},
+  {'id': 'bsRevert', 'type': 'revert', 'name': 'BS Revert', 'points': 1, 'stances': allStances},
 ];
 
 const List<String> allRotations = ['fs180', 'bs180', 'bs360', 'fs360'];
+const List<String> bothReverts = ['fsRevert', 'bsRevert'];
 
 /// One base trick in the rules format.
 Map<String, Object?> rule(
@@ -151,16 +153,20 @@ void main() {
 
     test('6. id is {stance}_{trick}[_{modifier}]', () {
       final tricks =
-          gen([rule('pop_shuv', 'Pop Shuv', 1, modifiers: ['revert'])]);
+          gen([rule('pop_shuv', 'Pop Shuv', 1, modifiers: bothReverts)]);
       expect(tricks.map((t) => t.id), [
         'regular_pop_shuv',
-        'regular_pop_shuv_revert',
+        'regular_pop_shuv_fsRevert',
+        'regular_pop_shuv_bsRevert',
         'fakie_pop_shuv',
-        'fakie_pop_shuv_revert',
+        'fakie_pop_shuv_fsRevert',
+        'fakie_pop_shuv_bsRevert',
         'nollie_pop_shuv',
-        'nollie_pop_shuv_revert',
+        'nollie_pop_shuv_fsRevert',
+        'nollie_pop_shuv_bsRevert',
         'switch_pop_shuv',
-        'switch_pop_shuv_revert',
+        'switch_pop_shuv_fsRevert',
+        'switch_pop_shuv_bsRevert',
       ]);
     });
   });
@@ -179,16 +185,18 @@ void main() {
       expect(fs360.map((t) => t.stance), [Stance.switchStance]);
     });
 
-    test('8. fs180, bs180 and revert are allowed in all four stances', () {
+    test('8. fs180, bs180 and both reverts are allowed in all four stances', () {
       final withRevert = gen([
-        rule('pop_shuv', 'Pop Shuv', 1, modifiers: ['revert']),
+        rule('pop_shuv', 'Pop Shuv', 1, modifiers: bothReverts),
       ]);
       for (final m in [Modifier.fs180, Modifier.bs180]) {
         expect(tricks.where((t) => t.modifier == m), hasLength(4),
             reason: m.name);
       }
-      expect(withRevert.where((t) => t.modifier == Modifier.revert),
-          hasLength(4));
+      for (final m in [Modifier.fsRevert, Modifier.bsRevert]) {
+        expect(withRevert.where((t) => t.modifier == m), hasLength(4),
+            reason: m.name);
+      }
     });
 
     test('9. at most one modifier: each stance gets 1 + allowed modifiers', () {
@@ -205,13 +213,15 @@ void main() {
     test('10. points = base + stance + modifier', () {
       final tricks = gen([
         rule('ollie', 'Ollie', 1, modifiers: allRotations),
-        rule('pop_shuv', 'Pop Shuv', 1, modifiers: ['revert']),
+        rule('pop_shuv', 'Pop Shuv', 1, modifiers: bothReverts),
       ]);
       expect(byId(tricks, 'regular_ollie').points, 1);
       expect(byId(tricks, 'fakie_ollie_bs180').points, 1 + 1 + 1);
       expect(byId(tricks, 'nollie_ollie_bs360').points, 1 + 1 + 3);
       expect(byId(tricks, 'switch_ollie_fs360').points, 1 + 2 + 3);
-      expect(byId(tricks, 'switch_pop_shuv_revert').points, 1 + 2 + 1);
+      // Both directions are worth the same (T6a).
+      expect(byId(tricks, 'switch_pop_shuv_fsRevert').points, 1 + 2 + 1);
+      expect(byId(tricks, 'switch_pop_shuv_bsRevert').points, 1 + 2 + 1);
     });
 
     test('11. difficulty uses the rules file thresholds', () {
@@ -234,11 +244,12 @@ void main() {
     test('12. default order is stance · rotation · trick · revert', () {
       final names = namesById(gen([
         rule('kickflip', 'Kickflip', 2, modifiers: allRotations),
-        rule('varial_flip', 'Varial Flip', 3, modifiers: ['revert']),
+        rule('varial_flip', 'Varial Flip', 3, modifiers: bothReverts),
       ]));
       expect(names['nollie_kickflip_bs180'], 'Nollie Backside 180 Kickflip');
       expect(names['switch_kickflip_fs360'], 'Switch Frontside 360 Kickflip');
-      expect(names['fakie_varial_flip_revert'], 'Fakie Varial Flip Revert');
+      expect(names['fakie_varial_flip_fsRevert'], 'Fakie Varial Flip FS Revert');
+      expect(names['fakie_varial_flip_bsRevert'], 'Fakie Varial Flip BS Revert');
     });
 
     test('13. regular stance adds no prefix', () {
@@ -262,14 +273,16 @@ void main() {
 
     test('15. custom name with only a modifier keeps the stance prefix', () {
       final names = namesById(gen([
-        rule('hardflip', 'Hardflip', 4, modifiers: ['revert'], customNames: [
-          {'modifier': 'revert', 'name': 'Ghetto Bird'},
+        rule('hardflip', 'Hardflip', 4, modifiers: bothReverts, customNames: [
+          {'modifier': 'bsRevert', 'name': 'Ghetto Bird'},
         ]),
       ]));
-      expect(names['regular_hardflip_revert'], 'Ghetto Bird');
-      expect(names['nollie_hardflip_revert'], 'Nollie Ghetto Bird');
-      expect(names['switch_hardflip_revert'], 'Switch Ghetto Bird');
+      expect(names['regular_hardflip_bsRevert'], 'Ghetto Bird');
+      expect(names['nollie_hardflip_bsRevert'], 'Nollie Ghetto Bird');
+      expect(names['switch_hardflip_bsRevert'], 'Switch Ghetto Bird');
       expect(names['nollie_hardflip'], 'Nollie Hardflip');
+      // The other direction keeps the plain name.
+      expect(names['nollie_hardflip_fsRevert'], 'Nollie Hardflip FS Revert');
     });
 
     test('16. stance + modifier custom beats modifier-only custom', () {
@@ -357,7 +370,7 @@ void main() {
     test('21. custom name for a modifier the trick does not have', () {
       expect(
           () => gen([
-                rule('kickflip', 'Kickflip', 2, modifiers: ['revert'], customNames: [
+                rule('kickflip', 'Kickflip', 2, modifiers: bothReverts, customNames: [
                   {'modifier': 'fs180', 'name': 'Typo Flip'},
                 ]),
               ]),
@@ -486,6 +499,28 @@ void main() {
       for (final tier in Difficulty.values) {
         final count = library.tricks.where((t) => t.difficulty == tier).length;
         expect(count, greaterThanOrEqualTo(15), reason: '$tier has $count');
+      }
+    });
+
+    test('28. every revertable trick has both directions (T6a)', () {
+      Iterable<String> plainIds(Modifier m) => library.tricks
+          .where((t) => t.modifier == m)
+          .map((t) => '${t.stance.json}_${t.trick}');
+      expect(plainIds(Modifier.fsRevert), isNotEmpty);
+      expect(plainIds(Modifier.fsRevert), plainIds(Modifier.bsRevert));
+    });
+
+    test('29. revert names; Ghetto Bird is BS only (T6a)', () {
+      final names = namesById(library.tricks);
+      expect(names['fakie_pop_shuv_fsRevert'], 'Fakie Pop Shuv FS Revert');
+      expect(names['fakie_pop_shuv_bsRevert'], 'Fakie Pop Shuv BS Revert');
+      expect(names['regular_hardflip_bsRevert'], 'Ghetto Bird');
+      expect(names['regular_hardflip_fsRevert'], 'Hardflip FS Revert');
+      expect(names['switch_360_hardflip_bsRevert'], 'Switch 360 Ghetto Bird');
+      expect(names['switch_360_hardflip_fsRevert'],
+          'Switch 360 Hardflip FS Revert');
+      for (final t in library.tricks.where((t) => t.name.contains('Ghetto'))) {
+        expect(t.modifier, Modifier.bsRevert, reason: t.id);
       }
     });
   });

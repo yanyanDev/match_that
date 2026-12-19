@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:match_that/engine/trick.dart';
 import 'package:match_that/engine/trick_parser.dart';
 
+import '../helpers/fit_helpers.dart';
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -135,7 +137,14 @@ void main() {
     });
 
     test('5b. every modifier in the file format is recognised', () {
-      const names = ['fs180', 'bs180', 'fs360', 'bs360', 'revert'];
+      const names = [
+        'fs180',
+        'bs180',
+        'fs360',
+        'bs360',
+        'fsRevert',
+        'bsRevert',
+      ];
       final result = parseTricks(doc(tricks: [
         for (final m in names) entry({'id': 'k_$m', 'name': 'K $m', 'modifier': m}),
       ]));
@@ -145,7 +154,8 @@ void main() {
         Modifier.bs180,
         Modifier.fs360,
         Modifier.bs360,
-        Modifier.revert,
+        Modifier.fsRevert,
+        Modifier.bsRevert,
       ]);
     });
 
@@ -427,6 +437,20 @@ void main() {
         final count = result.tricks.where((t) => t.difficulty == tier).length;
         expect(count, greaterThanOrEqualTo(15), reason: '$tier has $count');
       }
+    });
+
+    test('35. the fit tests use the longest name and the most points (D20)',
+        () {
+      final names = result.tricks.map((t) => t.name);
+      expect(names, contains(longestTrick));
+      for (final name in names) {
+        expect(name.length, lessThanOrEqualTo(longestTrick.length),
+            reason: name);
+      }
+      expect(
+        result.tricks.map((t) => t.points).reduce((a, b) => a > b ? a : b),
+        mostPoints,
+      );
     });
   });
 

@@ -113,8 +113,9 @@ void expectNotCut(WidgetTester tester, Finder finder, {String? reason}) {
   expect(paragraph.didExceedMaxLines, isFalse, reason: reason);
 }
 
-/// The longest name in assets/tricks.json (37 characters).
-const longestTrick = 'Nollie Front Finger Impossible Revert';
+/// The longest name in assets/tricks.json (40 characters; trick_test.dart
+/// checks it). Four names tie: this one is the widest in Anton.
+const longestTrick = 'Switch Front Finger Impossible BS Revert';
 
 /// The most points a trick in assets/tricks.json is worth: 2 digits in the
 /// points stamp (D18).

@@ -30,7 +30,7 @@ class TrickCardSizes {
 /// The widget measures real text; tests pass simple made-up functions.
 ///
 /// The minimums are tuning values: at 360 × 640 dp with 8 players, the
-/// longest trick name (37 characters) fits at 24 with the timer at full size.
+/// longest trick name (40 characters) fits at 24 with the timer at full size.
 TrickCardSizes fitTrickCard({
   required double available,
   required double Function(double fontSize) nameHeight,

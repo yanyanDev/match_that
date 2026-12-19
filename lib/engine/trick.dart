@@ -35,14 +35,16 @@ enum Stance {
   static Stance? fromJson(String value) => _byJson[value];
 }
 
-/// The single optional modifier on a trick: a rotation or a revert (T3).
+/// The single optional modifier on a trick: a rotation or a revert, which
+/// has a direction (T3, T6a).
 /// Enum names match the JSON values exactly.
 enum Modifier {
   fs180,
   bs180,
   fs360,
   bs360,
-  revert;
+  fsRevert,
+  bsRevert;
 
   static final Map<String, Modifier> _byName = values.asNameMap();
 
