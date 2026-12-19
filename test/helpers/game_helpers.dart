@@ -64,9 +64,15 @@ List<Player> makePlayers(int n) => [
     ),
 ];
 
-/// A config with no countdown and no reveal, so no ticks are needed.
-GameConfig instant({int target = 10, DrawWeights? weights}) => GameConfig(
+/// A config with no countdown and no reveal, so no ticks are needed. By
+/// default an Advanced game, which leaves no trick out (T8c).
+GameConfig instant({
+  int target = 10,
+  DrawWeights? weights,
+  Difficulty difficulty = Difficulty.advanced,
+}) => GameConfig(
   target: target,
+  difficulty: difficulty,
   weights: weights ?? onlyBeginner,
   countdown: Duration.zero,
   reveal: Duration.zero,
@@ -123,6 +129,7 @@ GameConfig timed({
   DrawWeights? weights,
 }) => GameConfig(
   target: target,
+  difficulty: Difficulty.advanced, // leaves no trick out (T8c)
   weights: weights ?? onlyBeginner,
   countdown: countdown,
   reveal: reveal,

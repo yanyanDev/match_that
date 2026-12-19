@@ -45,7 +45,7 @@ class TurnBasedGame {
       turnOrder: TurnOrder.randomStart([
         for (final player in players) player.seat,
       ], _random),
-      bags: TrickBags(_library),
+      bags: TrickBags(_library, gameDifficulty: config.difficulty),
       phase: GamePhase.countdown,
       currentTrick: null,
       phaseRemaining: Duration.zero,
