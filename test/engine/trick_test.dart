@@ -1,5 +1,5 @@
 // Spec §10 step 1a — Trick model + parser for assets/tricks.json.
-// Covers T1, T3, T4, T6, T7. Written test-first: lib/engine/ does not exist yet.
+// Covers T1, T3, T4, T6, T7, T8b, T8c (fields only). Written test-first: lib/engine/ does not exist yet.
 
 import 'dart:convert';
 import 'dart:io';
@@ -189,6 +189,60 @@ void main() {
       expect(result.errors, isEmpty);
       expect(result.tricks.single.modifier, isNull);
     });
+  });
+
+  group('B2. Weight and minGame (T8b, T8c)', () {
+    test('30. missing → weight 1, no minGame', () {
+      final result = parseTricks(doc(tricks: [entry()]));
+      expect(result.errors, isEmpty);
+      expect(result.tricks.single.weight, 1);
+      expect(result.tricks.single.minGame, isNull);
+    });
+
+    test('30b. explicit null means the default too', () {
+      final result = parseTricks(doc(tricks: [
+        entry({'weight': null, 'minGame': null}),
+      ]));
+      expect(result.errors, isEmpty);
+      expect(result.tricks.single.weight, 1);
+      expect(result.tricks.single.minGame, isNull);
+    });
+
+    for (final weight in <num>[0.5, 1, 1.5, 2]) {
+      test('31. weight $weight is read', () {
+        final result = parseTricks(doc(tricks: [
+          entry({'weight': weight}),
+        ]));
+        expect(result.errors, isEmpty);
+        expect(result.tricks.single.weight, weight);
+      });
+    }
+
+    for (final difficulty in Difficulty.values) {
+      test('32. minGame "${difficulty.name}" is read', () {
+        final result = parseTricks(doc(tricks: [
+          entry({'minGame': difficulty.name}),
+        ]));
+        expect(result.errors, isEmpty);
+        expect(result.tricks.single.minGame, difficulty);
+      });
+    }
+
+    for (final weight in <Object>[0, -1, -0.5, 0.3, 1.25, '2', true]) {
+      test('33. bad weight ${jsonEncode(weight)} is an error', () {
+        final result = expectOnlyMiddleRejected(
+            entry({'id': 'bad', 'name': 'Bad', 'weight': weight}));
+        expect(result.errors.single.message, contains('weight'));
+      });
+    }
+
+    for (final minGame in <Object>['expert', 'Advanced', '', 3]) {
+      test('34. bad minGame ${jsonEncode(minGame)} is an error', () {
+        final result = expectOnlyMiddleRejected(
+            entry({'id': 'bad', 'name': 'Bad', 'minGame': minGame}));
+        expect(result.errors.single.message, contains('minGame'));
+      });
+    }
   });
 
   group('C. Per-entry errors — good entries still load (T6)', () {
