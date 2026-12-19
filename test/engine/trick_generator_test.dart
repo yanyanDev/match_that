@@ -1,5 +1,5 @@
 // Spec §10 step 1b — generator that expands data/trick_rules.json into
-// assets/tricks.json. Covers T1, T3, T4, T6a, T7.
+// assets/tricks.json. Covers T1, T3, T4, T6a–T6c, T7, T8b.
 // Written test-first: lib/engine/trick_generator.dart does not exist yet.
 
 import 'dart:convert';
@@ -63,13 +63,17 @@ String rulesDoc({
   Object? version = 1,
   Object? stances = defaultStances,
   Object? modifiers = defaultModifiers,
+  Object? weights = const {'classic': 2, 'revert': 0.5},
+  Object? combinations = _remove,
 }) {
   final map = <String, Object?>{
     'version': version,
     'thresholds': thresholds,
     'stances': stances,
     'modifiers': modifiers,
+    'weights': weights,
     'tricks': tricks,
+    'combinations': combinations,
   };
   map.removeWhere((_, value) => identical(value, _remove));
   return jsonEncode(map);
@@ -78,6 +82,18 @@ String rulesDoc({
 /// Generates from [tricks] with default stances/modifiers.
 List<Trick> gen(List<Map<String, Object?>> tricks) =>
     generateTricks(rulesDoc(tricks: tricks)).tricks;
+
+/// Kickflip (2 points, all rotations) and Pop Shuv (1 point, both reverts)
+/// with the given combination entries.
+List<Trick> genCombos(Object? combinations, {Object? weights}) =>
+    generateTricks(rulesDoc(
+      tricks: [
+        rule('kickflip', 'Kickflip', 2, modifiers: allRotations),
+        rule('pop_shuv', 'Pop Shuv', 1, modifiers: bothReverts),
+      ],
+      combinations: combinations,
+      weights: weights ?? const {'classic': 2, 'revert': 0.5},
+    )).tricks;
 
 /// id → name, for checking names.
 Map<String, String> namesById(List<Trick> tricks) =>
@@ -320,6 +336,144 @@ void main() {
     });
   });
 
+  group('D2. Combination entries (T6b)', () {
+    test('31. "points" overrides the formula, and so the difficulty', () {
+      final tricks = genCombos([
+        {'trick': 'kickflip', 'stance': 'nollie', 'points': 5},
+      ]);
+      final nollie = byId(tricks, 'nollie_kickflip');
+      expect(nollie.points, 5); // not 2 + 1
+      expect(nollie.difficulty, Difficulty.intermediate);
+      // No modifier means the plain trick only, and only that stance.
+      expect(byId(tricks, 'nollie_kickflip_fs180').points, 2 + 1 + 1);
+      expect(byId(tricks, 'fakie_kickflip').points, 2 + 1);
+    });
+
+    test('32. an entry with a modifier sets just that combination', () {
+      final tricks = genCombos([
+        {
+          'trick': 'kickflip',
+          'stance': 'switch',
+          'modifier': 'fs360',
+          'minGame': 'advanced',
+        },
+      ]);
+      expect(tricks.where((t) => t.minGame != null).map((t) => t.id),
+          ['switch_kickflip_fs360']);
+      final trick = byId(tricks, 'switch_kickflip_fs360');
+      expect(trick.minGame, Difficulty.advanced);
+      expect(trick.points, 2 + 2 + 3); // unchanged
+    });
+
+    test('33. no entries, or no list at all, is fine', () {
+      for (final combinations in [_remove, <Object?>[]]) {
+        final tricks = genCombos(combinations);
+        expect(tricks.every((t) => t.minGame == null), isTrue);
+      }
+    });
+
+    final kickflip = {'trick': 'kickflip', 'stance': 'regular'};
+    final bad = <String, Object?>{
+      'not a list': {'trick': 'kickflip'},
+      'unknown trick': [
+        {'trick': 'kikflip', 'stance': 'regular', 'classic': true},
+      ],
+      'modifier the trick does not have': [
+        {...kickflip, 'modifier': 'fsRevert', 'classic': true},
+      ],
+      'banned combination (switch + bs360)': [
+        {
+          'trick': 'kickflip',
+          'stance': 'switch',
+          'modifier': 'bs360',
+          'classic': true,
+        },
+      ],
+      'same combination twice': [
+        {...kickflip, 'classic': true},
+        {...kickflip, 'points': 5},
+      ],
+      'missing stance': [
+        {'trick': 'kickflip', 'classic': true},
+      ],
+      'unknown stance': [
+        {'trick': 'kickflip', 'stance': 'goofy', 'classic': true},
+      ],
+      'unknown modifier': [
+        {...kickflip, 'modifier': 'fs540', 'classic': true},
+      ],
+      'points 0': [
+        {...kickflip, 'points': 0},
+      ],
+      'points as text': [
+        {...kickflip, 'points': '5'},
+      ],
+      'unknown minGame': [
+        {...kickflip, 'minGame': 'expert'},
+      ],
+      'classic as text': [
+        {...kickflip, 'classic': 'yes'},
+      ],
+      'unknown key (typo)': [
+        {...kickflip, 'classic': true, 'mingame': 'advanced'},
+      ],
+      'sets nothing': [kickflip],
+    };
+    bad.forEach((label, combinations) {
+      test('34. rejected: $label', () {
+        expect(() => genCombos(combinations), throwsRules);
+      });
+    });
+  });
+
+  group('D3. Weights (T8b)', () {
+    test('35. normal 1, classic 2, each revert direction 0.5', () {
+      final tricks = genCombos([
+        {'trick': 'kickflip', 'stance': 'regular', 'classic': true},
+      ]);
+      expect(byId(tricks, 'regular_kickflip').weight, 2);
+      expect(byId(tricks, 'fakie_kickflip').weight, 1);
+      expect(byId(tricks, 'regular_kickflip_fs180').weight, 1);
+      expect(byId(tricks, 'regular_pop_shuv_fsRevert').weight, 0.5);
+      expect(byId(tricks, 'regular_pop_shuv_bsRevert').weight, 0.5);
+    });
+
+    test('36. the factors multiply: a classic revert weighs 1', () {
+      final tricks = genCombos([
+        {
+          'trick': 'pop_shuv',
+          'stance': 'regular',
+          'modifier': 'bsRevert',
+          'classic': true,
+        },
+      ]);
+      expect(byId(tricks, 'regular_pop_shuv_bsRevert').weight, 1);
+    });
+
+    test('37. the factors come from the rules file', () {
+      final tricks = genCombos([
+        {'trick': 'kickflip', 'stance': 'regular', 'classic': true},
+      ], weights: {'classic': 3, 'revert': 1});
+      expect(byId(tricks, 'regular_kickflip').weight, 3);
+      expect(byId(tricks, 'regular_pop_shuv_fsRevert').weight, 1);
+    });
+
+    final bad = <String, Object?>{
+      'missing': _remove,
+      'no classic factor': {'revert': 0.5},
+      'no revert factor': {'classic': 2},
+      'factor as text': {'classic': '2', 'revert': 0.5},
+      'factor 0': {'classic': 2, 'revert': 0},
+      'negative factor': {'classic': 2, 'revert': -0.5},
+      'final weight not a multiple of 0.5': {'classic': 2, 'revert': 0.3},
+    };
+    bad.forEach((label, weights) {
+      test('38. rejected: $label', () {
+        expect(() => genCombos(_remove, weights: weights), throwsRules);
+      });
+    });
+  });
+
   group('E. Bad rules throw TrickRulesException', () {
     test('18. trick uses a modifier id that is not defined', () {
       expect(
@@ -455,9 +609,33 @@ void main() {
       final root = jsonDecode(json) as Map<String, dynamic>;
       expect(root.keys, ['version', 'thresholds', 'tricks']);
       final entries = (root['tricks'] as List).cast<Map<String, dynamic>>();
-      expect(entries[0].keys, ['id', 'name', 'trick', 'stance', 'points']);
+      expect(entries[0].keys,
+          ['id', 'name', 'trick', 'stance', 'points', 'weight']);
       expect(entries[1].keys,
-          ['id', 'name', 'trick', 'stance', 'modifier', 'points']);
+          ['id', 'name', 'trick', 'stance', 'modifier', 'points', 'weight']);
+    });
+
+    test('24c. minGame only when set; whole weights have no ".0"', () {
+      final json = encodeTricksJson(TrickLibrary(
+        thresholds: const DifficultyThresholds(intermediate: 5, advanced: 8),
+        tricks: genCombos([
+          {
+            'trick': 'kickflip',
+            'stance': 'regular',
+            'classic': true,
+            'minGame': 'advanced',
+          },
+        ]),
+      ));
+      final entries = ((jsonDecode(json) as Map<String, dynamic>)['tricks']
+              as List)
+          .cast<Map<String, dynamic>>();
+      expect(entries.first['minGame'], 'advanced');
+      expect(entries.where((e) => e.containsKey('minGame')), hasLength(1));
+      expect(json, contains('"weight": 2,'));
+      expect(json, contains('"weight": 1\n'));
+      expect(json, contains('"weight": 0.5\n'));
+      expect(json, isNot(contains('.0')));
     });
 
     test('24b. 2-space indent, LF only, no trailing newline', () {
@@ -469,12 +647,21 @@ void main() {
     test('25. round trip through parseTricks', () {
       final library = generateTricks(rulesDoc(tricks: [
         rule('kickflip', 'Kickflip', 2, modifiers: allRotations),
+        rule('pop_shuv', 'Pop Shuv', 1, modifiers: bothReverts),
+      ], combinations: [
+        {
+          'trick': 'kickflip',
+          'stance': 'nollie',
+          'points': 9,
+          'minGame': 'advanced',
+          'classic': true,
+        },
       ]));
       final parsed = parseTricks(encodeTricksJson(library));
       expect(parsed.errors, isEmpty, reason: parsed.errors.join('\n'));
       String describe(Trick t) =>
           '${t.id}|${t.name}|${t.trick}|${t.stance}|${t.modifier}|'
-          '${t.points}|${t.difficulty}';
+          '${t.points}|${t.difficulty}|${t.weight}|${t.minGame}';
       expect(parsed.tricks.map(describe), library.tricks.map(describe));
     });
   });
@@ -540,6 +727,56 @@ void main() {
         expect(names['fakie_${trick}_fs180'], 'Fakie Frontside $common');
         // A custom name with a stance still wins.
         expect(names['fakie_${trick}_bs180'], 'Halfcab $common');
+      }
+    });
+
+    test('31. the classics are exactly the 31 in T6c, with no modifier', () {
+      const classics = {
+        'Ollie', 'Kickflip', 'Heelflip', 'Pop Shuv', 'Front Shuv', //
+        'Varial Flip', 'Hardflip', 'Nollie Kickflip', 'Fakie Kickflip',
+        'Switch Kickflip', 'Fakie Heelflip', 'Tre Flip', 'Fakie Hardflip',
+        'Laser Flip', 'Impossible', 'Nollie Tre Flip', 'Fakie Tre Flip',
+        'Switch Tre Flip', 'Switch Hardflip', 'Nollie Hardflip',
+        'Nollie Heelflip', 'Switch Heelflip', '540 Flip', 'Tre Double Flip',
+        'Fakie Tre Double Flip', 'Nollie 540 Flip', 'Nollie 360 Inward Heel',
+        'Switch 360 Inward Heel', 'Switch Laser Flip', 'Nollie Laser Flip',
+        'Nightmare Flip',
+      };
+      expect(classics, hasLength(31));
+      final drawnMore = library.tricks.where((t) => t.weight == 2);
+      expect(drawnMore.map((t) => t.name).toSet(), classics);
+      expect(drawnMore.every((t) => t.modifier == null), isTrue);
+    });
+
+    test('32. reverts weigh 0.5, everything else but the classics 1 (T8b)',
+        () {
+      for (final t in library.tricks.where((t) => t.weight != 2)) {
+        final revert = t.modifier == Modifier.fsRevert ||
+            t.modifier == Modifier.bsRevert;
+        expect(t.weight, revert ? 0.5 : 1, reason: t.id);
+      }
+    });
+
+    test('33. minGame advanced on exactly the eight 360 doubles (T6b)', () {
+      final limited = library.tricks.where((t) => t.minGame != null);
+      expect({for (final t in limited) t.name: t.points}, {
+        'Backside 360 Double Flip': 7,
+        'Full Cab Double Flip': 8,
+        'Nollie Backside 360 Double Flip': 8,
+        'Switch Frontside 360 Double Flip': 9,
+        'Backside 360 Double Heel': 7,
+        'Full Cab Double Heel': 8,
+        'Nollie Backside 360 Double Heel': 8,
+        'Switch Frontside 360 Double Heel': 9,
+      });
+      expect(limited.every((t) => t.minGame == Difficulty.advanced), isTrue);
+    });
+
+    test('34. Nollie and Switch Heelflip: 5 points, Intermediate (T6b)', () {
+      for (final id in ['nollie_heelflip', 'switch_heelflip']) {
+        final trick = byId(library.tricks, id);
+        expect(trick.points, 5, reason: id);
+        expect(trick.difficulty, Difficulty.intermediate, reason: id);
       }
     });
   });
