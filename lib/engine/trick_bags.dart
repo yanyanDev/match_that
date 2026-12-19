@@ -44,16 +44,24 @@ class TrickBags {
     this.lastDrawnId,
   );
 
-  /// A fresh state with every trick in its tier's bag.
+  /// A fresh state for a game of [gameDifficulty], with every trick in its
+  /// tier's bag. Tricks whose minGame is above [gameDifficulty] are left out,
+  /// as if they weren't in the [library] (T8c).
   ///
   /// Throws [ArgumentError] if two tricks share an id.
-  factory TrickBags(Iterable<Trick> library) {
+  factory TrickBags(
+    Iterable<Trick> library, {
+    required Difficulty gameDifficulty,
+  }) {
+    final seenIds = <String>{};
     final tierOf = <String, Difficulty>{};
     final byTier = {for (final d in Difficulty.values) d: <Trick>[]};
     for (final trick in library) {
-      if (tierOf.containsKey(trick.id)) {
+      if (!seenIds.add(trick.id)) {
         throw ArgumentError.value(trick.id, 'library', 'Duplicate trick id');
       }
+      final minGame = trick.minGame;
+      if (minGame != null && minGame.index > gameDifficulty.index) continue;
       tierOf[trick.id] = trick.difficulty;
       byTier[trick.difficulty]!.add(trick);
     }
@@ -70,7 +78,7 @@ class TrickBags {
     );
   }
 
-  /// Every trick, by tier. Never changes during a game.
+  /// Every trick this game can draw, by tier. Never changes during a game.
   final Map<Difficulty, List<Trick>> _library;
 
   /// Tier of every trick id in the library.

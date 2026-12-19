@@ -22,6 +22,7 @@ class GameConfig {
   /// [reveal] (tests use it to skip those phases).
   GameConfig({
     required this.target,
+    required this.difficulty,
     required this.weights,
     this.trickTime = minTrickTime,
     this.countdown = const Duration(seconds: 3),
@@ -64,6 +65,7 @@ class GameConfig {
     final scaled = baseTrickTime + trickTimePerPlayer * playerCount;
     return GameConfig(
       target: length.target,
+      difficulty: difficulty,
       weights: DrawWeights.defaultsFor(difficulty),
       trickTime: scaled > minTrickTime ? scaled : minTrickTime,
     );
@@ -71,6 +73,9 @@ class GameConfig {
 
   /// Landed tricks needed to end the game (R8).
   final int target;
+
+  /// The game's difficulty. Tricks with a higher minGame are left out (T8c).
+  final Difficulty difficulty;
 
   /// Tier weights for every draw (T8).
   final DrawWeights weights;

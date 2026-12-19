@@ -11,6 +11,7 @@ import 'package:match_that/engine/draw_weights.dart';
 import 'package:match_that/engine/game_config.dart';
 import 'package:match_that/engine/game_state.dart';
 import 'package:match_that/engine/trick.dart';
+import 'package:match_that/engine/trick_bags.dart';
 import 'package:match_that/engine/trick_parser.dart';
 import 'package:match_that/engine/turn_based_game.dart';
 
@@ -254,6 +255,7 @@ void main() {
         Duration reveal = Duration.zero,
       }) => GameConfig(
         target: target,
+        difficulty: Difficulty.beginner,
         weights: onlyBeginner,
         trickTime: trickTime,
         countdown: countdown,
@@ -283,6 +285,7 @@ void main() {
         playerCount: 2,
       );
       expect(c.target, 30);
+      expect(c.difficulty, Difficulty.intermediate);
       expect(c.trickTime, const Duration(seconds: 60));
       expect(c.countdown, const Duration(seconds: 3));
       expect(c.reveal, const Duration(seconds: 1));
@@ -612,6 +615,85 @@ void main() {
       final beforePlaying = summary(playing);
       game.tick(playing, secs(60)); // expires the trick
       expect(summary(playing), beforePlaying);
+    });
+  });
+
+  group('minGame (T8c)', () {
+    final realLibrary = parseTricks(
+      File('assets/tricks.json').readAsStringSync(),
+    ).tricks;
+
+    /// The minGame tricks among 5,000 draws from a new [difficulty] game.
+    Set<String> limitedDrawn(Difficulty difficulty) {
+      final game = TurnBasedGame(
+        config: GameConfig.forSetup(
+          difficulty,
+          GameLength.quickplay,
+          playerCount: 2,
+        ),
+        library: realLibrary,
+        random: Random(1),
+      );
+      final random = Random(2);
+      var bags = game.start(makePlayers(2)).bags;
+      final names = <String>{};
+      for (var i = 0; i < 5000; i++) {
+        final drawn = bags.draw(game.config.weights, random) as Drawn;
+        if (drawn.trick.minGame != null) names.add(drawn.trick.name);
+        bags = drawn.bags;
+      }
+      return names;
+    }
+
+    test('real library: the 360 doubles only come up in Advanced games', () {
+      expect(limitedDrawn(Difficulty.beginner), isEmpty);
+      expect(limitedDrawn(Difficulty.intermediate), isEmpty);
+      expect(limitedDrawn(Difficulty.advanced), hasLength(8));
+    });
+
+    /// Plays a 2-player game to a tie and through [rounds] of sudden death
+    /// that nobody lands. Returns every trick shown. "hard" is first in the
+    /// library, so ZeroRandom draws it first if it can be drawn.
+    List<String> shown(Difficulty difficulty, {required int rounds}) {
+      final (game, start) = startGame(
+        config: instant(target: 2, difficulty: difficulty),
+        library: [
+          const Trick(
+            id: 'hard',
+            name: 'hard',
+            trick: 'hard',
+            stance: Stance.regular,
+            modifier: null,
+            points: 1,
+            difficulty: Difficulty.beginner,
+            minGame: Difficulty.advanced,
+          ),
+          ...equalLibrary(6),
+        ],
+      );
+      final ids = [start.currentTrick!.id];
+      var s = play(game, start, 'L');
+      ids.add(s.currentTrick!.id);
+      s = play(game, s, 'L');
+      expect(s.inSuddenDeath, isTrue);
+      ids.add(s.currentTrick!.id);
+      for (var i = 0; i < rounds; i++) {
+        s = play(game, s, 'MM'); // discarded, next round
+        ids.add(s.currentTrick!.id);
+      }
+      return ids;
+    }
+
+    test('it stays out in sudden death too: same bags (S5)', () {
+      expect(shown(Difficulty.beginner, rounds: 3), [
+        't0',
+        't1',
+        't2',
+        't3',
+        't4',
+        't5',
+      ]);
+      expect(shown(Difficulty.advanced, rounds: 3).first, 'hard');
     });
   });
 
