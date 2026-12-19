@@ -95,6 +95,18 @@ void expectOneLine(WidgetTester tester, Finder finder, {String? reason}) {
   expect(lines, 1, reason: '${reason ?? finder} is on $lines lines');
 }
 
+/// The Text that [finder] finds is drawn at its own font size: a FittedBox
+/// around it had room and didn't scale it down.
+void expectFullSize(WidgetTester tester, Finder finder, {String? reason}) {
+  // getRect includes the scaling a FittedBox applies when painting; getSize
+  // is the size before it.
+  expect(
+    tester.getRect(finder).width,
+    moreOrLessEquals(tester.getSize(finder).width, epsilon: 0.01),
+    reason: reason,
+  );
+}
+
 /// The Text that [finder] finds is shown whole: not cut with "…".
 void expectNotCut(WidgetTester tester, Finder finder, {String? reason}) {
   final paragraph = tester.renderObject<RenderParagraph>(finder);
@@ -109,16 +121,21 @@ const longestTrick = 'Nollie Front Finger Impossible Revert';
 const mostPoints = 13;
 
 /// [n] tricks, all with the longest name and the most points, so whichever
-/// is drawn is the worst case.
-List<Trick> longLibrary(int n) => [
+/// is drawn is the worst case. [stance] and [difficulty] set the labels on
+/// the trick card's header row (D18, D21).
+List<Trick> longLibrary(
+  int n, {
+  Stance stance = Stance.regular,
+  Difficulty difficulty = Difficulty.beginner,
+}) => [
   for (var i = 0; i < n; i++)
     Trick(
       id: 't$i',
       name: longestTrick,
       trick: longestTrick,
-      stance: Stance.regular,
+      stance: stance,
       modifier: null,
       points: mostPoints,
-      difficulty: Difficulty.beginner,
+      difficulty: difficulty,
     ),
 ];

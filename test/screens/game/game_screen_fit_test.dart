@@ -7,7 +7,10 @@
 // at least 72 dp tall (D4, D20).
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:match_that/engine/draw_weights.dart';
+import 'package:match_that/engine/trick.dart';
 import 'package:match_that/screens/game/points_stamp.dart';
 import 'package:match_that/screens/game/remaining_players.dart';
 import 'package:match_that/screens/game/trick_card.dart';
@@ -44,6 +47,46 @@ void expectAllNames(WidgetTester tester, Finder of) {
     );
   }
 }
+
+/// Starts a game at 360 × 640 with the widest header row on the trick card
+/// (D21): INTERMEDIATE beside [stance]'s label. Plays up to the first trick,
+/// or in [suddenDeath] up to the first sudden-death trick, all 8 tied.
+Future<void> pumpStance(
+  WidgetTester tester,
+  Stance stance, {
+  int trickSeconds = 60,
+  bool suddenDeath = false,
+}) async {
+  final (cubit, clock) = await pumpGame(
+    tester,
+    config: timed(
+      target: suddenDeath ? 8 : 10,
+      trickTime: secs(trickSeconds),
+      weights: DrawWeights(beginner: 0, intermediate: 1, advanced: 0),
+    ),
+    players: eightPlayers,
+    library: longLibrary(
+      12,
+      stance: stance,
+      difficulty: Difficulty.intermediate,
+    ),
+  );
+  useSmallScreen(tester);
+  await elapse(tester, clock, secs(3)); // countdown done
+  if (suddenDeath) {
+    for (var i = 0; i < 8; i++) {
+      await tapLabel(tester, 'MATCHED');
+      await elapse(tester, clock, secs(i < 7 ? 1 : 3));
+    }
+  }
+  expect(cubit.state.inSuddenDeath, suddenDeath);
+}
+
+double nameSize(WidgetTester tester) =>
+    tester.widget<Text>(find.text(longestTrick)).style!.fontSize!;
+
+double timerSize(WidgetTester tester) =>
+    tester.widget<TimerReadout>(find.byType(TimerReadout)).numberSize;
 
 void main() {
   setUpAll(loadAppFonts);
@@ -136,5 +179,52 @@ void main() {
     expectAllNames(tester, find.byType(RemainingPlayers));
     expect(find.byType(PointsStamp), findsNothing); // no points (S5, D18)
     expectTrickAndCalls(tester);
+  });
+
+  group('360 × 640, stance label (D21)', () {
+    for (final (stance, label) in [
+      (Stance.regular, 'STANCE: REGULAR'),
+      (Stance.switchStance, 'STANCE: SWITCH'),
+    ]) {
+      for (final (what, seconds, suddenDeath) in [
+        ('play', 60, false),
+        ('play with a 100 s timer', 100, false),
+        ('sudden death', 60, true),
+      ]) {
+        testWidgets('$what: $label fits on one line beside INTERMEDIATE', (
+          tester,
+        ) async {
+          await pumpStance(
+            tester,
+            stance,
+            trickSeconds: seconds,
+            suddenDeath: suddenDeath,
+          );
+
+          expectOnScreen(tester, ['INTERMEDIATE', label]);
+          expectOneLine(tester, find.text(label));
+          expectTrickAndCalls(tester);
+        });
+      }
+    }
+
+    // Guards, not red tests: the sizes measured before the label existed.
+    for (final seconds in [60, 100]) {
+      testWidgets('play, $seconds s: the name (26) and timer (64) are as big '
+          'as without the label', (tester) async {
+        await pumpStance(tester, Stance.regular, trickSeconds: seconds);
+
+        expect(nameSize(tester), 26);
+        expect(timerSize(tester), 64);
+      });
+    }
+
+    testWidgets('sudden death: the name (36) is as big as without the label', (
+      tester,
+    ) async {
+      await pumpStance(tester, Stance.regular, suddenDeath: true);
+
+      expect(nameSize(tester), 36);
+    });
   });
 }

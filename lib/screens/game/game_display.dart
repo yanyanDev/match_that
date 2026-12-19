@@ -1,5 +1,5 @@
 /// What the Game screen shows and when it rebuilds (spec §4a G3, G8; §3 S4;
-/// §7 D4). Plain functions, no widgets, so they're unit-tested directly and
+/// §7 D4, D21). Plain functions, no widgets, so they're unit-tested directly and
 /// the widgets stay free of game rules (CLAUDE.md).
 library;
 
@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import '../../engine/game_config.dart';
 import '../../engine/game_state.dart';
 import '../../engine/players.dart';
+import '../../engine/trick.dart';
 
 /// Time left rounded **up** to whole seconds (G3): 0.1 s shows as 1, and
 /// only a truly finished timer shows 0. Never negative.
@@ -103,6 +104,12 @@ String outcomeText(
     },
   };
 }
+
+/// The trick card's stance label (D21), e.g. "STANCE: FAKIE".
+///
+/// Uses the JSON value, not the enum name: that one is `switchStance`,
+/// because `switch` is a reserved word in Dart.
+String stanceLabel(Stance stance) => 'STANCE: ${stance.json.toUpperCase()}';
 
 /// "A & B", "A, B & C".
 String joinNames(List<String> names) =>
