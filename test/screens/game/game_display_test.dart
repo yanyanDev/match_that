@@ -7,6 +7,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_that/engine/game_state.dart';
+import 'package:match_that/engine/trick.dart';
 import 'package:match_that/screens/game/game_display.dart';
 
 import '../../helpers/game_helpers.dart';
@@ -214,5 +215,17 @@ void main() {
         'P1, P2 & P3 ARE OUT',
       );
     });
+  });
+
+  group('stanceLabel (D21)', () {
+    for (final (stance, label) in [
+      (Stance.regular, 'STANCE: REGULAR'),
+      (Stance.fakie, 'STANCE: FAKIE'),
+      (Stance.nollie, 'STANCE: NOLLIE'),
+      // Not the enum's name, which is switchStance.
+      (Stance.switchStance, 'STANCE: SWITCH'),
+    ]) {
+      test(label, () => expect(stanceLabel(stance), label));
+    }
   });
 }
