@@ -114,6 +114,24 @@ void main() {
       expect(game.landed(playing).currentTrick!.id, 'b1');
     });
 
+    test('a landing or a miss-out: every copy is back (T8b)', () {
+      final (game, start) = startGame(config: noCountdown);
+      List<int> copies(GameState s) => [
+        for (final trick in library3) s.bags.copiesInBag(trick),
+      ];
+      final before = game.tick(start, secs(20));
+      expect(copies(before), [1, 2, 2]); // b0 is drawn
+
+      final landed = game.landed(before);
+      expect(copies(landed), [1, 1, 2]); // and now b1
+      expect(copies(game.undo(game.pause(landed))), [1, 2, 2]);
+
+      final missOut = times(4, before, game.missed);
+      expect(missOut.lastOutcome, missedOut('b0'));
+      expect(copies(missOut), [0, 1, 2]); // b0 discarded, b1 drawn
+      expect(copies(game.undo(game.pause(missOut))), [1, 2, 2]);
+    });
+
     test('a landing undone during the reveal: no trick time spent', () {
       final (game, start) = startGame(config: noCountdown);
       final landed = game.landed(game.tick(start, secs(20))); // 40 s left

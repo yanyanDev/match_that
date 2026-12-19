@@ -40,8 +40,13 @@ TrickBags bagsOf(
 }) => TrickBags(library, gameDifficulty: gameDifficulty);
 
 /// [n] tricks in one tier, ids `<prefix>0`, `<prefix>1`, …
-List<Trick> tier(String prefix, int n, Difficulty difficulty) => [
-  for (var i = 0; i < n; i++) trick('$prefix$i', difficulty),
+List<Trick> tier(
+  String prefix,
+  int n,
+  Difficulty difficulty, {
+  double weight = 1,
+}) => [
+  for (var i = 0; i < n; i++) trick('$prefix$i', difficulty, weight: weight),
 ];
 
 final onlyBeginner = DrawWeights(beginner: 1, intermediate: 0, advanced: 0);
@@ -106,7 +111,7 @@ void main() {
     test('a fresh state has every trick in its bag and nothing discarded', () {
       final bags = bagsOf(fullLibrary);
       for (final d in Difficulty.values) {
-        expect(bags.remainingInBag(d), 20);
+        expect(bags.remainingInBag(d), 40); // 2 cards per normal trick
         expect(bags.drawableCount(d), 20);
       }
       expect(bags.discardedIds, isEmpty);
@@ -150,15 +155,38 @@ void main() {
   group('T9: one shuffle bag per tier', () {
     final ten = tier('b', 10, Difficulty.beginner);
 
-    test('N draws from a tier of N return each trick exactly once', () {
-      final (drawn, after) = drawMany(bagsOf(ten), onlyBeginner, Random(1), 10);
-      expect(ids(drawn).toSet(), ids(ten).toSet());
-      expect(after.remainingInBag(Difficulty.beginner), 0);
-    });
-
-    test('after a reshuffle the next N draws are again the whole tier', () {
-      final (drawn, _) = drawMany(bagsOf(ten), onlyBeginner, Random(1), 20);
-      expect(ids(drawn.sublist(10)).toSet(), ids(ten).toSet());
+    test('seeds 0–199: between two reshuffles, each trick is drawn as often '
+        'as it has copies', () {
+      final mixed = [
+        ...tier('c', 2, Difficulty.beginner, weight: 2),
+        ...tier('n', 3, Difficulty.beginner),
+        ...tier('r', 4, Difficulty.beginner, weight: 0.5),
+      ];
+      for (var seed = 0; seed < 200; seed++) {
+        final random = Random(seed);
+        final fresh = bagsOf(mixed);
+        var bags = fresh;
+        var counts = <String, int>{};
+        for (var i = 0; i < 100; i++) {
+          final drawn = drawOk(bags, onlyBeginner, random);
+          final reshuffled =
+              drawn.bags.remainingInBag(Difficulty.beginner) !=
+              bags.remainingInBag(Difficulty.beginner) - 1;
+          if (reshuffled) {
+            // Only the last trick's copies may be left over (T9c).
+            for (final t in mixed.where((t) => t.id != bags.lastDrawnId)) {
+              expect(
+                counts[t.id],
+                fresh.copiesInBag(t),
+                reason: 'seed $seed, draw $i, ${t.id}',
+              );
+            }
+            counts = {};
+          }
+          counts.update(drawn.trick.id, (n) => n + 1, ifAbsent: () => 1);
+          bags = drawn.bags;
+        }
+      }
     });
 
     test('same seed gives the same order', () {
@@ -269,9 +297,11 @@ void main() {
       final again = drawOk(bags, onlyBeginner, Random(7));
 
       expect(again.trick.id, first.trick.id);
-      expect(bags.remainingInBag(Difficulty.beginner), 20);
+      expect(bags.remainingInBag(Difficulty.beginner), 40);
+      expect(bags.copiesInBag(first.trick), 2);
       expect(bags.lastDrawnId, isNull);
-      expect(first.bags.remainingInBag(Difficulty.beginner), 19);
+      expect(first.bags.remainingInBag(Difficulty.beginner), 39);
+      expect(first.bags.copiesInBag(first.trick), 1);
       expect(first.bags.lastDrawnId, first.trick.id);
     });
 
@@ -281,6 +311,7 @@ void main() {
 
       expect(bags.discardedIds, isEmpty);
       expect(bags.drawableCount(Difficulty.beginner), 20);
+      expect(bags.copiesInBag(beginners[0]), 2);
       expect(after.discardedIds, {'b0'});
     });
 
@@ -302,10 +333,32 @@ void main() {
 
     test('discarding a trick still in the bag removes it from the bag too', () {
       final bags = bagsOf(four).discard(four[2]);
-      expect(bags.remainingInBag(Difficulty.beginner), 3);
+      expect(bags.remainingInBag(Difficulty.beginner), 6);
       expect(bags.drawableCount(Difficulty.beginner), 3);
-      final (drawn, _) = drawMany(bags, onlyBeginner, Random(4), 3);
+      final (drawn, _) = drawMany(bags, onlyBeginner, Random(4), 30);
       expect(ids(drawn).toSet(), {'b0', 'b1', 'b3'});
+    });
+
+    test('a discard removes every copy, drawn or not, for good', () {
+      final classic = trick('c', Difficulty.beginner, weight: 2);
+      final first = drawOk(
+        bagsOf([classic, ...four]),
+        onlyBeginner,
+        ZeroRandom(),
+      );
+      expect(first.trick.id, 'c');
+      expect(first.bags.copiesInBag(classic), 3);
+
+      var bags = first.bags.discard(classic);
+      expect(bags.copiesInBag(classic), 0);
+      expect(bags.remainingInBag(Difficulty.beginner), 8); // 4 × 2
+      final random = Random(22);
+      for (var i = 0; i < 100; i++) {
+        final drawn = drawOk(bags, onlyBeginner, random);
+        expect(drawn.trick.id, isNot('c'));
+        expect(drawn.bags.copiesInBag(classic), 0, reason: 'draw $i');
+        bags = drawn.bags;
+      }
     });
 
     test('discard is idempotent', () {
@@ -313,7 +366,7 @@ void main() {
       final twice = once.discard(four[0]);
       expect(twice.discardedIds, {'b0'});
       expect(twice.drawableCount(Difficulty.beginner), 3);
-      expect(twice.remainingInBag(Difficulty.beginner), 3);
+      expect(twice.remainingInBag(Difficulty.beginner), 6);
     });
 
     test('discarding a trick not in the library throws ArgumentError', () {
@@ -327,8 +380,13 @@ void main() {
   group('T11: availability and redistribution', () {
     test('a landed (not discarded) trick returns after the bag cycles', () {
       final three = tier('b', 3, Difficulty.beginner);
-      final (drawn, _) = drawMany(bagsOf(three), onlyBeginner, Random(11), 6);
-      expect(ids(drawn.sublist(3)), contains(drawn.first.id));
+      final (drawn, _) = drawMany(
+        bagsOf(three),
+        onlyBeginner,
+        Random(11),
+        12, // the whole bag (3 × 2) twice
+      );
+      expect(ids(drawn.sublist(6)), contains(drawn.first.id));
     });
 
     test('a weight-0 tier is never drawn even though it has tricks', () {
@@ -359,6 +417,21 @@ void main() {
         );
       },
     );
+
+    test('the weight moves whatever the tricks in the tier weigh', () {
+      final classics = tier('c', 2, Difficulty.beginner, weight: 2);
+      final library = [
+        ...classics,
+        ...tier('i', 2, Difficulty.intermediate, weight: 0.5),
+        ...tier('a', 2, Difficulty.advanced),
+      ];
+      final weights = DrawWeights(beginner: 10, intermediate: 30, advanced: 60);
+      final bags = bagsOf(library).discard(classics[0]).discard(classics[1]);
+      expect(bags.isAvailable(Difficulty.beginner, weights), isFalse);
+      // Still 30 : 60, not by number of copies.
+      expect(drawOk(bags, weights, FakeRandom([29, 0])).trick.id, 'i0');
+      expect(drawOk(bags, weights, FakeRandom([30, 0])).trick.id, 'a0');
+    });
 
     group('redistribution is proportional (10/30/60, beginner gone)', () {
       final weights = DrawWeights(beginner: 10, intermediate: 30, advanced: 60);
@@ -399,7 +472,12 @@ void main() {
 
     test('an empty bag with undiscarded tricks is still available', () {
       final two = tier('b', 2, Difficulty.beginner);
-      final (_, emptied) = drawMany(bagsOf(two), onlyBeginner, Random(15), 2);
+      final (_, emptied) = drawMany(
+        bagsOf(two),
+        onlyBeginner,
+        Random(15),
+        4, // 2 × 2
+      );
       expect(emptied.remainingInBag(Difficulty.beginner), 0);
       expect(emptied.isAvailable(Difficulty.beginner, onlyBeginner), isTrue);
       expect(emptied.draw(onlyBeginner, Random(15)), isA<Drawn>());
@@ -424,6 +502,83 @@ void main() {
         bagsOf(const []).draw(onlyBeginner, Random(18)),
         isA<NoDrawableTricks>(),
       );
+    });
+  });
+
+  group('T8b: copies', () {
+    final classic = trick('c', Difficulty.beginner, weight: 2);
+    final normal = trick('n', Difficulty.beginner);
+    final revert = trick('r', Difficulty.beginner, weight: 0.5);
+    final mixed = [classic, normal, revert];
+
+    /// Copies of the classic, the normal trick and the revert in the bag.
+    List<int> copies(TrickBags bags) => [
+      for (final t in mixed) bags.copiesInBag(t),
+    ];
+
+    test('a fresh bag: revert direction 1, normal 2, classic 4', () {
+      final bags = bagsOf(mixed);
+      expect(copies(bags), [4, 2, 1]);
+      expect(bags.remainingInBag(Difficulty.beginner), 7);
+      expect(bags.drawableCount(Difficulty.beginner), 3); // tricks, not cards
+    });
+
+    test('drawing takes one copy; the next draw skips the others and leaves '
+        'them in the bag (T9c)', () {
+      final first = drawOk(bagsOf(mixed), onlyBeginner, ZeroRandom());
+      expect(first.trick.id, 'c');
+      expect(copies(first.bags), [3, 2, 1]);
+
+      // 6 cards, but only the 3 that aren't "c" are candidates.
+      expect(
+        () => first.bags.draw(onlyBeginner, FakeRandom([0, 3])),
+        throwsStateError,
+      );
+      final second = drawOk(first.bags, onlyBeginner, ZeroRandom());
+      expect(second.trick.id, 'n');
+      expect(copies(second.bags), [3, 1, 1]);
+    });
+
+    test('only copies of the last trick left: an early reshuffle (T9c)', () {
+      final (drawn, bags) = drawMany(
+        bagsOf(mixed),
+        onlyBeginner,
+        ZeroRandom(),
+        6,
+      );
+      expect(ids(drawn), ['c', 'n', 'r', 'c', 'n', 'c']);
+      expect(copies(bags), [1, 0, 0]);
+
+      // A fresh bag: the leftover "c" isn't added on top of the new 4.
+      final next = drawOk(bags, onlyBeginner, ZeroRandom());
+      expect(next.trick.id, 'n');
+      expect(copies(next.bags), [4, 1, 1]);
+    });
+
+    test('an empty bag is refilled with every copy', () {
+      final two = tier('b', 2, Difficulty.beginner);
+      final (_, emptied) = drawMany(bagsOf(two), onlyBeginner, ZeroRandom(), 4);
+      expect(emptied.remainingInBag(Difficulty.beginner), 0);
+      final next = drawOk(emptied, onlyBeginner, ZeroRandom());
+      expect(next.bags.remainingInBag(Difficulty.beginner), 3);
+    });
+
+    test('70,000 draws: a classic comes up 2 ×, a revert direction ½ × as '
+        'often as a normal trick', () {
+      final library = [
+        ...tier('c', 10, Difficulty.beginner, weight: 2),
+        ...tier('n', 10, Difficulty.beginner),
+        ...tier('r', 10, Difficulty.beginner, weight: 0.5),
+      ];
+      final (drawn, _) = drawMany(
+        bagsOf(library),
+        onlyBeginner,
+        Random(23),
+        70000,
+      );
+      int times(double weight) => drawn.where((t) => t.weight == weight).length;
+      expect(times(2) / times(1), closeTo(2, 0.05));
+      expect(times(0.5) / times(1), closeTo(0.5, 0.02));
     });
   });
 

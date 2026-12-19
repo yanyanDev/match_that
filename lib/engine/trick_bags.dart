@@ -33,6 +33,9 @@ final class NoDrawableTricks extends DrawResult {
 
 /// One shuffle bag per difficulty tier, plus the permanently discarded tricks.
 ///
+/// A bag holds **copies**: each trick is in it 2 × its weight times, so a
+/// trick with a higher weight is drawn more often (T8b).
+///
 /// Immutable (T9b): [draw] and [discard] return a new [TrickBags] and leave
 /// this one untouched, so undo can simply keep the old object.
 class TrickBags {
@@ -72,7 +75,9 @@ class TrickBags {
     return TrickBags._(
       frozen,
       Map.unmodifiable(tierOf),
-      frozen,
+      Map.unmodifiable({
+        for (final entry in frozen.entries) entry.key: _copiesOf(entry.value),
+      }),
       const {},
       null,
     );
@@ -84,7 +89,7 @@ class TrickBags {
   /// Tier of every trick id in the library.
   final Map<String, Difficulty> _tierOf;
 
-  /// Tricks not yet drawn in the current cycle (never includes discards).
+  /// Copies not yet drawn in the current cycle (never includes discards).
   final Map<Difficulty, List<Trick>> _bags;
 
   final Set<String> _discardedIds;
@@ -95,10 +100,14 @@ class TrickBags {
   /// Ids removed for the rest of the game (T10). Read-only.
   Set<String> get discardedIds => _discardedIds;
 
-  /// How many tricks in [tier] are still waiting in this cycle's bag.
+  /// How many copies, of all tricks together, are still in [tier]'s bag.
   int remainingInBag(Difficulty tier) => _bags[tier]!.length;
 
-  /// How many tricks in [tier] have not been discarded.
+  /// How many copies of [trick] are still in its tier's bag.
+  int copiesInBag(Trick trick) =>
+      _bags[trick.difficulty]!.where((copy) => copy.id == trick.id).length;
+
+  /// How many tricks (not copies) in [tier] have not been discarded.
   int drawableCount(Difficulty tier) => _drawable(tier).length;
 
   /// A tier is available if its weight is above 0 and it has at least one
@@ -139,8 +148,10 @@ class TrickBags {
     var bag = _bags[tier]!;
     var candidates = candidatesIn(bag);
     if (candidates.isEmpty) {
-      // Lazy reshuffle: refill with every undiscarded trick in the tier.
-      bag = _drawable(tier);
+      // Lazy reshuffle: a new bag with every undiscarded trick in the tier.
+      // The old one is empty, or has only copies of the last trick. Those
+      // are dropped: kept, they would pile up in a small tier.
+      bag = _copiesOf(_drawable(tier));
       candidates = candidatesIn(bag);
     }
 
@@ -148,13 +159,14 @@ class TrickBags {
     return Drawn(
       picked,
       _copyWith(
-        bags: _replaceBag(tier, _without(bag, picked.id)),
+        bags: _replaceBag(tier, _withoutOneCopy(bag, picked)),
         lastDrawnId: picked.id,
       ),
     );
   }
 
-  /// Removes [trick] for the rest of the game, even across reshuffles (T10).
+  /// Removes [trick], with all its copies, for the rest of the game, even
+  /// across reshuffles (T10).
   ///
   /// Discarding the same trick twice is harmless. Throws [ArgumentError] if
   /// [trick] isn't in the library.
@@ -198,6 +210,24 @@ class TrickBags {
     for (final trick in _library[tier]!)
       if (!_discardedIds.contains(trick.id)) trick,
   ];
+
+  /// A full bag for [tricks]: 2 × weight copies of each (T8b). Dealt in
+  /// rounds (every trick once, then again those with copies left), so with a
+  /// Random that always picks the first, tricks come out in library order.
+  static List<Trick> _copiesOf(List<Trick> tricks) {
+    int copies(Trick trick) => (2 * trick.weight).round();
+    final rounds = tricks.fold(0, (most, trick) => max(most, copies(trick)));
+    return List.unmodifiable([
+      for (var round = 0; round < rounds; round++)
+        for (final trick in tricks)
+          if (copies(trick) > round) trick,
+    ]);
+  }
+
+  /// [bag] after drawing [trick] from it. Copies are all alike, so it
+  /// doesn't matter which one goes.
+  static List<Trick> _withoutOneCopy(List<Trick> bag, Trick trick) =>
+      List.unmodifiable([...bag]..remove(trick));
 
   static List<Trick> _without(List<Trick> bag, String id) => List.unmodifiable([
     for (final trick in bag)
