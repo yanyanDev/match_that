@@ -112,7 +112,7 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 
 | # | Rule | Why |
 |---|------|-----|
-| T1 | Trick rules live in **`data/trick_rules.json`** (base tricks, stances, modifiers, allowed combinations, custom names — from `MATCH_THAT_Tricks.pdf`). A Dart script, **`tool/generate_tricks.dart`**, expands them into the **flat list** `assets/tricks.json` the app reads. Each entry keeps its components: `trick`, `stance`, `modifier` (optional). | Rules stay editable as rules; the app stays simple; ~320 combos without hand-writing them. |
+| T1 | Trick rules live in **`data/trick_rules.json`** (base tricks, stances, modifiers, allowed combinations, custom names — from `MATCH_THAT_Tricks.pdf`). A Dart script, **`tool/generate_tricks.dart`**, expands them into the **flat list** `assets/tricks.json` the app reads. Each entry keeps its components: `trick`, `stance`, `modifier` (optional). | Rules stay editable as rules; the app stays simple; 412 combos without hand-writing them. |
 | T2 | **Flatground only** for v1. | No obstacle setup needed. |
 | T3 | **Points = base(trick) + stance bonus + modifier bonus**, computed by the generator and stored in `tricks.json`, unless a **combination entry** (T6b) sets the points for that trick. A trick has at most **one modifier** (rotation or revert). | Consistent scoring across all combos; overrides for the few that the formula gets wrong. |
 | T4 | **Difficulty is derived from final points** (after a T6b override) via thresholds. | One number drives both score and bag — they can't disagree. |
