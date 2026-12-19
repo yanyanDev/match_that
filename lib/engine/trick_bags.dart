@@ -89,7 +89,7 @@ class TrickBags {
 
   final Set<String> _discardedIds;
 
-  /// Id of the trick drawn most recently, in any tier (used by T9a).
+  /// Id of the trick drawn most recently, in any tier (used by T9c).
   final String? lastDrawnId;
 
   /// Ids removed for the rest of the game (T10). Read-only.
@@ -108,8 +108,11 @@ class TrickBags {
 
   /// Rolls a tier, then draws a trick from that tier's bag (T8, T9).
   ///
-  /// Uses [random] exactly twice: `nextInt(total weight of available tiers)`
-  /// for the tier, then `nextInt(candidate count)` for the trick.
+  /// Never returns the trick drawn just before, unless it is the only
+  /// drawable one (T9c).
+  ///
+  /// Uses [random] exactly twice: `nextInt(total weight of the tiers it can
+  /// draw from)` for the tier, then `nextInt(candidate count)` for the trick.
   DrawResult draw(DrawWeights weights, Random random) {
     final available = [
       for (final tier in Difficulty.values)
@@ -117,21 +120,28 @@ class TrickBags {
     ];
     if (available.isEmpty) return const NoDrawableTricks();
 
-    final tier = _rollTier(available, weights, random);
+    // T9c: skip a tier that could only repeat the last trick. If that's all
+    // there is, the trick is the only drawable one and may repeat.
+    final withoutRepeat = [
+      for (final tier in available)
+        if (_drawable(tier).any(_isNotLastDrawn)) tier,
+    ];
+    final mayRepeat = withoutRepeat.isEmpty;
+    final tier = _rollTier(
+      mayRepeat ? available : withoutRepeat,
+      weights,
+      random,
+    );
+
+    List<Trick> candidatesIn(List<Trick> bag) =>
+        mayRepeat ? bag : bag.where(_isNotLastDrawn).toList();
 
     var bag = _bags[tier]!;
-    var candidates = bag;
-    if (bag.isEmpty) {
+    var candidates = candidatesIn(bag);
+    if (candidates.isEmpty) {
       // Lazy reshuffle: refill with every undiscarded trick in the tier.
-      // T9a: skip the trick drawn just before, unless it's the only one.
       bag = _drawable(tier);
-      candidates = bag;
-      if (bag.length > 1) {
-        candidates = [
-          for (final trick in bag)
-            if (trick.id != lastDrawnId) trick,
-        ];
-      }
+      candidates = candidatesIn(bag);
     }
 
     final picked = candidates[random.nextInt(candidates.length)];
@@ -181,6 +191,8 @@ class TrickBags {
     }
     throw StateError('unreachable: roll $roll outside total $total');
   }
+
+  bool _isNotLastDrawn(Trick trick) => trick.id != lastDrawnId;
 
   List<Trick> _drawable(Difficulty tier) => [
     for (final trick in _library[tier]!)

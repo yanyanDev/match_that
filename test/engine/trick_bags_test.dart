@@ -75,6 +75,15 @@ Drawn drawOk(TrickBags bags, DrawWeights weights, Random random) {
   return (drawn, state);
 }
 
+/// No trick in [drawn] is the same as the one before it (T9c).
+void expectNoRepeats(List<Trick> drawn, {String? reason}) {
+  for (var i = 1; i < drawn.length; i++) {
+    if (drawn[i].id == drawn[i - 1].id) {
+      fail('${drawn[i].id} twice in a row at draw $i ${reason ?? ''}');
+    }
+  }
+}
+
 List<String> ids(Iterable<Trick> tricks) => [for (final t in tricks) t.id];
 
 void main() {
@@ -165,8 +174,23 @@ void main() {
     });
   });
 
-  group('T9a: no repeat across a reshuffle', () {
-    test('tier of 3, seeds 0–199: first draw after reshuffle differs', () {
+  group('T9c: never the same trick twice in a row', () {
+    final real = parseTricks(File('assets/tricks.json').readAsStringSync())
+        .tricks;
+
+    for (final difficulty in Difficulty.values) {
+      test('real library, ${difficulty.name} game: 10,000 draws', () {
+        final (drawn, _) = drawMany(
+          bagsOf(real, gameDifficulty: difficulty),
+          DrawWeights.defaultsFor(difficulty),
+          Random(30 + difficulty.index),
+          10000,
+        );
+        expectNoRepeats(drawn);
+      });
+    }
+
+    test('tier of 3, seeds 0–199', () {
       final three = tier('b', 3, Difficulty.beginner);
       for (var seed = 0; seed < 200; seed++) {
         final (drawn, _) = drawMany(
@@ -175,13 +199,7 @@ void main() {
           Random(seed),
           30,
         );
-        for (var i = 3; i < drawn.length; i += 3) {
-          expect(
-            drawn[i].id,
-            isNot(drawn[i - 1].id),
-            reason: 'seed $seed, draw $i',
-          );
-        }
+        expectNoRepeats(drawn, reason: 'seed $seed');
       }
     });
 
@@ -192,16 +210,55 @@ void main() {
         Random(3),
         20,
       );
-      for (var i = 1; i < drawn.length; i++) {
-        expect(drawn[i].id, isNot(drawn[i - 1].id), reason: 'draw $i');
-      }
+      expectNoRepeats(drawn);
     });
 
-    test('exception: the only trick left in a tier may repeat', () {
+    group('a tier with one trick left, other tiers available', () {
+      final weights = DrawWeights(beginner: 99, intermediate: 1, advanced: 0);
+      final library = [
+        trick('b0', Difficulty.beginner),
+        ...tier('i', 3, Difficulty.intermediate),
+      ];
+
+      test('the tier is skipped right after that trick', () {
+        final (drawn, _) = drawMany(bagsOf(library), weights, Random(31), 1000);
+        expectNoRepeats(drawn);
+        // Every other draw is b0, about as often as 99 : 1 allows.
+        expect(ids(drawn).where((id) => id == 'b0').length, greaterThan(400));
+      });
+
+      test('its weight is out of that roll only', () {
+        final first = drawOk(bagsOf(library), weights, FakeRandom([0, 0]));
+        expect(first.trick.id, 'b0');
+        // Rolled over intermediate's 1 alone, so 1 is out of range.
+        expect(
+          () => first.bags.draw(weights, FakeRandom([1, 0])),
+          throwsStateError,
+        );
+        final second = drawOk(first.bags, weights, FakeRandom([0, 0]));
+        expect(second.trick.id, 'i0');
+        // Back to a roll over 100: 98 is beginner again.
+        final third = drawOk(second.bags, weights, FakeRandom([98, 0]));
+        expect(third.trick.id, 'b0');
+      });
+    });
+
+    test('exception: the only drawable trick may repeat', () {
       final two = tier('b', 2, Difficulty.beginner);
-      final bags = bagsOf(two).discard(two[1]);
-      final (drawn, _) = drawMany(bags, onlyBeginner, Random(0), 3);
-      expect(ids(drawn), ['b0', 'b0', 'b0']);
+      final bags = bagsOf([
+        ...two,
+        trick('a0', Difficulty.advanced), // weight 0: not drawable
+      ]).discard(two[1]);
+      final (drawn, _) = drawMany(bags, onlyBeginner, Random(0), 5);
+      expect(ids(drawn), ['b0', 'b0', 'b0', 'b0', 'b0']);
+    });
+
+    test('after the last trick is discarded, the one left can be drawn', () {
+      final two = tier('b', 2, Difficulty.beginner);
+      final first = drawOk(bagsOf(two), onlyBeginner, ZeroRandom());
+      expect(first.trick.id, 'b0');
+      final bags = first.bags.discard(first.trick);
+      expect(drawOk(bags, onlyBeginner, ZeroRandom()).trick.id, 'b1');
     });
   });
 
