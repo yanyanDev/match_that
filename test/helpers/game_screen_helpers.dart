@@ -10,6 +10,7 @@ import 'package:match_that/engine/players.dart';
 import 'package:match_that/engine/trick.dart';
 import 'package:match_that/screens/game/game_screen.dart';
 import 'package:match_that/screens/game/screen_wakelock.dart';
+import 'package:match_that/ui/app_frame.dart';
 import 'package:match_that/ui/app_theme.dart';
 
 import 'fake_clock.dart';
@@ -33,6 +34,7 @@ const belowGame = 'PAGE BELOW THE GAME';
 /// A [FakeWakelock] is provided above MaterialApp, where the app provides the
 /// real one (L4). Pass your own [wakelock] to check what the screen did,
 /// and your own [setupStorage] to check that nothing here saves (M2).
+/// [framed] wraps the app in [AppFrame], as MyApp does (W3, W4).
 Future<(GameCubit, FakeClock)> pumpGame(
   WidgetTester tester, {
   GameConfig? config,
@@ -40,6 +42,7 @@ Future<(GameCubit, FakeClock)> pumpGame(
   List<Trick>? library,
   ScreenWakelock? wakelock,
   FakeSetupStorage? setupStorage,
+  bool framed = false,
 }) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.625;
@@ -70,6 +73,8 @@ Future<(GameCubit, FakeClock)> pumpGame(
       child: MaterialApp(
         navigatorKey: navigator,
         theme: buildAppTheme(),
+        // framed: wrapped in the app's web frame, like MyApp does (W3, W4).
+        builder: framed ? (_, child) => AppFrame(child: child!) : null,
         home: const Scaffold(body: Center(child: Text(belowGame))),
       ),
     ),

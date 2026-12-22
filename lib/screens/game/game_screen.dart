@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../cubits/game_cubit.dart';
 import '../../engine/game_state.dart';
 import '../../ui/app_colors.dart';
+import '../../ui/app_frame.dart';
 import 'countdown_view.dart';
 import 'game_display.dart';
 import '../results/results_view.dart';
@@ -46,10 +47,29 @@ class _GameScreenState extends State<GameScreen> {
     // shade, Control Center) stops at inactive and doesn't pause (L1).
     // Coming back fires other callbacks, so nothing resumes by itself (L2).
     // pause() is ignored when already paused or in gameOver (U1).
-    _lifecycle = AppLifecycleListener(
-      onHide: () => context.read<GameCubit>().pause(),
-    );
+    _lifecycle = AppLifecycleListener(onHide: _pauseOutOfSight);
   }
+
+  /// Whether the app frame showed the "turn your phone upright" message at
+  /// the last check (W4).
+  bool _sideways = false;
+
+  /// Runs after initState and again whenever something this widget reads
+  /// with `dependOn...` changes: here, [AppFrame.sidewaysOf].
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final sideways = AppFrame.sidewaysOf(context);
+    // Only turning sideways pauses; turning back does nothing, so the pause
+    // menu is showing (W4, L2).
+    if (sideways && !_sideways) _pauseOutOfSight();
+    _sideways = sideways;
+  }
+
+  /// The one pause for "the game went out of sight": the app hidden (L1)
+  /// or the phone on its side (W4). Exactly like the Pause button, and
+  /// ignored when already paused or in gameOver (U1).
+  void _pauseOutOfSight() => context.read<GameCubit>().pause();
 
   /// Runs once, when the Game page leaves the tree for good (it's popped).
   @override

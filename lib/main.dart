@@ -8,6 +8,7 @@ import 'package:match_that/cubits/trick_library_loader.dart';
 import 'package:match_that/screens/game/screen_wakelock.dart';
 import 'package:match_that/screens/home_screen.dart';
 import 'package:match_that/screens/library_error_screen.dart';
+import 'package:match_that/ui/app_frame.dart';
 import 'package:match_that/ui/app_theme.dart';
 
 Future<void> main() async {
@@ -77,6 +78,10 @@ class MyApp extends StatelessWidget {
         child: MaterialApp(
           // One theme for every screen: colors, fonts, AppBar (lib/ui/).
           theme: buildAppTheme(),
+          // builder wraps the Navigator, so every page and dialog sits inside
+          // the frame: the column on wide windows (W3) and the "turn your
+          // phone upright" message on a phone on its side (W4).
+          builder: (_, child) => AppFrame(child: child!),
           home: switch (library) {
             TrickLibraryLoaded(:final tricks) => HomeScreen(library: tricks),
             TrickLibraryFailed(:final errors) => LibraryErrorScreen(

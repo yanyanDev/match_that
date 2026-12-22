@@ -23,6 +23,7 @@ import 'package:match_that/ui/widgets/option_box.dart';
 import 'helpers/fake_setup_storage.dart';
 import 'helpers/fake_wakelock.dart';
 import 'helpers/game_helpers.dart';
+import 'helpers/window_helpers.dart';
 
 /// Pumps the real app with a [FakeWakelock] and a [FakeSetupStorage] in
 /// place of the plugins (L4, M6). [initialSetup] is what main() would have
@@ -166,5 +167,32 @@ void main() {
     expect(option('Intermediate').selected, isTrue);
     final setup = tester.element(find.byType(SetupScreen)).read<SetupCubit>();
     expect(setup.state.names, ['Alex', 'Sam', 'Kim']);
+  });
+
+  group('web frame (W3, W4)', () {
+    testWidgets('1280 × 800: Home sits in the centered 430 dp column', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await resizeWindow(tester, laptopWindow);
+
+      expect(
+        tester.getRect(find.byType(HomeScreen)),
+        const Rect.fromLTWH(425, 0, 430, 800),
+      );
+    });
+
+    testWidgets('outside a game, turning sideways and back changes nothing', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await resizeWindow(tester, sidewaysPhone);
+      expect(find.text('TURN YOUR PHONE UPRIGHT'), findsOneWidget);
+
+      await resizeWindow(tester, uprightPhone);
+      expect(find.text('TURN YOUR PHONE UPRIGHT'), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
