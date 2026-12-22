@@ -5,7 +5,7 @@
 <!-- Replace with a short GIF from the playtest or a screen recording -->
 ![Match That! gameplay](docs/media/gameplay.gif)
 
-> **Status:** Android build playtested with real players 🎉 · Web demo coming soon
+> **Status:** Android build playtested with real players 🎉 · **[Play it in your browser](https://yanyandev.github.io/match_that/)**
 
 ---
 
@@ -26,7 +26,7 @@ Players choose a **difficulty** (Beginner, Intermediate or Advanced). Each diffi
 
 | | |
 |---|---|
-| **Framework** | Flutter (Android first, web next, iOS later) |
+| **Framework** | Flutter (Android and web, iOS later) |
 | **State** | Cubit (`flutter_bloc`) |
 | **Game engine** | Pure Dart, **no Flutter imports**. It's immutable plain data, where every input returns a new state |
 | **Time** | The engine never reads a real clock. It receives elapsed time from the Cubit, so the timer is fully deterministic and unit-testable |
