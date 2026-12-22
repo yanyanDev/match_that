@@ -108,6 +108,17 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 | M5 | **Storage errors never block play:** a failed save is ignored; a failed load gives the defaults. |
 | M6 | **Testing:** the storage is behind a small **injectable interface** (like the wakelock, L4), so Cubit and widget tests use an in-memory fake. Turning a setup into JSON and back is a **pure function** with its own unit tests (every M4 fallback). On web, `shared_preferences` uses the browser's local storage, so step 11 needs nothing extra. |
 
+## 4f. Web build and hosting (step 11)
+
+| # | Rule |
+|---|------|
+| W1 | **Hosting:** GitHub Pages at **https://yanyandev.github.io/match_that/**, built with `flutter build web --release --base-href /match_that/`. Free Pages needs the repository to be **public**; Pages' source is set to **GitHub Actions** in the repository settings. |
+| W2 | **Deploys with GitHub Actions:** on every **pull request**, a workflow runs `flutter analyze` and `flutter test`; on every **push to `main`** (a merge), it runs both, builds the web app and deploys it to Pages, so the link always matches `main`. A failing analyze or test stops the deploy. The workflow uses the **same Flutter version as the developer's machine** (pinned, not "latest"), because the code uses recent Dart features. |
+| W3 | **Wide screens:** the app sits in a **centered column at most 430 dp wide**, full height, on a dark (**ink**) background, so it reads as a phone app on a laptop. Narrower windows (phones) look exactly as before; D20's 360 × 640 checks are unchanged. A widget test checks the column on a wide window (e.g. 1280 × 800). |
+| W4 | **Phone on its side:** when the window is **wider than tall and under 500 dp tall**, a full-screen message asks to **turn the phone upright** instead of showing the app (D12: portrait only; a browser can't lock rotation). During a game this **pauses** it, exactly like L1; turning back shows the pause menu (L2). Laptop windows are taller than 500 dp, so they never see it. Windows 500–640 dp tall are below D20's minimum and out of scope. |
+| W5 | **What already works on web:** the saved setup uses the browser's storage (M6); a hidden tab auto-pauses (L1); the wakelock works where the browser supports it, and a failure is ignored (L4); the browser's Back button acts as system Back (D11). |
+| W6 | **Page details:** the browser tab title and the web manifest name are **Match That!**, the manifest's colors use the app's cream and ink, and the README links to the live site. |
+
 ## 5. Trick library
 
 | # | Rule | Why |
@@ -194,7 +205,7 @@ A pass-free, shared-phone fingerboard game. The phone sits on the table, shows a
 ## 8. Persistence, platforms, tech, testing
 
 - **Persistence:** remember the **last setup** (mode, length, difficulty, names; colors follow the seat) via `shared_preferences` (§4e). No mid-game saves in v1, but engine state is plain data objects so it's possible later.
-- **Platforms:** Android first (emulator), plus a **Flutter web build** hosted for a resume demo link. Android + iOS store releases later (iOS needs a Mac or cloud macOS CI).
+- **Platforms:** Android first (emulator), plus a **Flutter web build** hosted on GitHub Pages for a resume demo link (§4f). Android + iOS store releases later (iOS needs a Mac or cloud macOS CI).
 - **State management:** **Cubit** (`flutter_bloc`).
 - **Architecture:** game engine in **pure Dart, no Flutter imports**. Cubit is the thin layer between engine and widgets. Shared across modes: trick library, bags, scoring, players, undo. Mode-specific: turn/timer rules.
 - **Testing:** engine **unit tests** (test-first, one per rule above) + **Cubit tests** with `bloc_test` + a **smoke widget test per screen** (D10). No screenshot/golden tests in v1.
@@ -244,5 +255,5 @@ Each step is small, testable, and ends with a commit.
    - 8d. Results (D7) and How to play (D8).
 9. **Lifecycle (§4d, L1–L4):** auto-pause when hidden, wakelock while the Game page is open. ✅
 10. **Persist last setup** (§4e, M1–M6). ✅
-11. **Web build + hosting** (e.g. GitHub Pages) → resume link.
+11. **Web build + hosting** (§4f, W1–W6) → resume link.
 12. **Rush mode** — grill its details first.

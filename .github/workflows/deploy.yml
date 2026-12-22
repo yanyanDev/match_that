@@ -1,0 +1,62 @@
+# Deploys main to GitHub Pages (spec §4f W1, W2):
+# https://yanyandev.github.io/match_that/
+#
+# Needs, once, in the repository settings: the repository public, and
+# Pages → Source set to "GitHub Actions".
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main] # every merge
+  workflow_dispatch: # plus a "Run workflow" button in the Actions tab
+
+# One deploy at a time. A second merge waits for the first deploy to finish
+# instead of cancelling it halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # Checks and builds. If analyze or test fails, the job stops there, and the
+  # deploy job (which needs this one) never runs (W2).
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # check out the code
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+      # The site lives under /match_that/, not at the domain root (W1).
+      - run: flutter build web --release --base-href /match_that/
+
+      # Checks Pages is enabled for this repository.
+      - uses: actions/configure-pages@v6
+
+      # Packs build/web as the artifact the deploy job publishes.
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web
+
+  # Publishes the artifact to Pages.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write # publish to Pages
+      id-token: write # prove to Pages that this is this repo's workflow (no stored secret)
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
